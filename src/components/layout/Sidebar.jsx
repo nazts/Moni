@@ -21,6 +21,7 @@ export default function Sidebar({ open, onClose }) {
         </div>
         <div className="lg:pt-6 pt-2">
           <nav className="space-y-1 px-3">
+            {/* eslint-disable-next-line no-unused-vars */}
             {links.map(({ to, label, icon: Icon }) => (
               <NavLink
                 key={to}

@@ -19,10 +19,6 @@ export default function Dashboard() {
   const [savingsRule, setSavingsRule] = useState({ necessities_pct: 50, wants_pct: 30, savings_pct: 20 })
   const [loading, setLoading] = useState(true)
 
-  useEffect(() => {
-    if (user) fetchData()
-  }, [user])
-
   async function fetchData() {
     setLoading(true)
     try {
@@ -42,6 +38,9 @@ export default function Dashboard() {
       setLoading(false)
     }
   }
+
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (user) fetchData() }, [user])
 
   const now = new Date()
   const thisMonth = transactions.filter(t => {

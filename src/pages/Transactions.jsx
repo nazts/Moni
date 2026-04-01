@@ -30,14 +30,15 @@ export default function Transactions() {
   const [filters, setFilters] = useState({ type: '', category: '', dateFrom: '', dateTo: '' })
   const [showFilters, setShowFilters] = useState(false)
 
-  useEffect(() => { if (user) fetchTransactions() }, [user])
-
   async function fetchTransactions() {
     setLoading(true)
     const { data } = await supabase.from('transactions').select('*').eq('user_id', user.id).order('date', { ascending: false })
     if (data) setTransactions(data)
     setLoading(false)
   }
+
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (user) fetchTransactions() }, [user])
 
   const validate = () => {
     const e = {}

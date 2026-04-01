@@ -26,14 +26,15 @@ export default function Debts() {
   const [alert, setAlert] = useState(null)
   const [filter, setFilter] = useState('all')
 
-  useEffect(() => { if (user) fetchDebts() }, [user])
-
   async function fetchDebts() {
     setLoading(true)
     const { data } = await supabase.from('debts').select('*').eq('user_id', user.id).order('created_at', { ascending: false })
     if (data) setDebts(data)
     setLoading(false)
   }
+
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (user) fetchDebts() }, [user])
 
   const validate = () => {
     const e = {}

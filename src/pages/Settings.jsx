@@ -23,13 +23,14 @@ export default function Settings() {
   const [alert, setAlert] = useState(null)
   const [ruleError, setRuleError] = useState('')
 
-  useEffect(() => { if (user) fetchRule() }, [user])
-
   async function fetchRule() {
     const { data } = await supabase.from('savings_rule').select('*').eq('user_id', user.id).single()
     if (data) setRule({ necessities_pct: data.necessities_pct, wants_pct: data.wants_pct, savings_pct: data.savings_pct })
     setLoading(false)
   }
+
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (user) fetchRule() }, [user])
 
   const total = rule.necessities_pct + rule.wants_pct + rule.savings_pct
 

@@ -20,14 +20,15 @@ export default function Charts() {
   const [transactions, setTransactions] = useState([])
   const [loading, setLoading] = useState(true)
 
-  useEffect(() => { if (user) fetchData() }, [user])
-
   async function fetchData() {
     setLoading(true)
     const { data } = await supabase.from('transactions').select('*').eq('user_id', user.id)
     if (data) setTransactions(data)
     setLoading(false)
   }
+
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (user) fetchData() }, [user])
 
   const expensesByCategory = transactions
     .filter(t => t.type === 'expense')

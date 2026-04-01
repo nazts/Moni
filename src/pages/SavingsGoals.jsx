@@ -25,14 +25,15 @@ export default function SavingsGoals() {
   const [submitting, setSubmitting] = useState(false)
   const [alert, setAlert] = useState(null)
 
-  useEffect(() => { if (user) fetchGoals() }, [user])
-
   async function fetchGoals() {
     setLoading(true)
     const { data } = await supabase.from('savings_goals').select('*').eq('user_id', user.id).order('created_at', { ascending: false })
     if (data) setGoals(data)
     setLoading(false)
   }
+
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (user) fetchGoals() }, [user])
 
   const validateGoal = () => {
     const e = {}
