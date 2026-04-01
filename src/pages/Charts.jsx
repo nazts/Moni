@@ -1,0 +1,123 @@
+import { useEffect, useState } from 'react'
+import { supabase } from '../lib/supabase'
+import { useAuth } from '../context/AuthContext'
+import Card from '../components/ui/Card'
+import LoadingSpinner from '../components/ui/LoadingSpinner'
+import {
+  PieChart, Pie, Cell, Tooltip, Legend, ResponsiveContainer,
+  BarChart, Bar, XAxis, YAxis, CartesianGrid,
+  LineChart, Line,
+} from 'recharts'
+
+function formatCurrency(amount) {
+  return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amount)
+}
+
+const COLORS = ['#6366f1', '#8b5cf6', '#ec4899', '#f43f5e', '#f97316', '#eab308', '#22c55e', '#14b8a6', '#06b6d4', '#3b82f6', '#a855f7']
+
+export default function Charts() {
+  const { user } = useAuth()
+  const [transactions, setTransactions] = useState([])
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => { if (user) fetchData() }, [user])
+
+  async function fetchData() {
+    setLoading(true)
+    const { data } = await supabase.from('transactions').select('*').eq('user_id', user.id)
+    if (data) setTransactions(data)
+    setLoading(false)
+  }
+
+  const expensesByCategory = transactions
+    .filter(t => t.type === 'expense')
+    .reduce((acc, t) => {
+      acc[t.category] = (acc[t.category] || 0) + Number(t.amount)
+      return acc
+    }, {})
+  const pieData = Object.entries(expensesByCategory).map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value)
+
+  const monthlyData = Array.from({ length: 6 }, (_, i) => {
+    const d = new Date()
+    d.setMonth(d.getMonth() - (5 - i))
+    const m = d.getMonth()
+    const y = d.getFullYear()
+    const monthTx = transactions.filter(t => {
+      const td = new Date(t.date)
+      return td.getMonth() === m && td.getFullYear() === y
+    })
+    return {
+      name: d.toLocaleString('default', { month: 'short', year: '2-digit' }),
+      income: monthTx.filter(t => t.type === 'income').reduce((s, t) => s + Number(t.amount), 0),
+      expenses: monthTx.filter(t => t.type === 'expense').reduce((s, t) => s + Number(t.amount), 0),
+    }
+  })
+
+  const sortedTx = [...transactions].sort((a, b) => new Date(a.date) - new Date(b.date))
+  let balance = 0
+  const balanceTrend = sortedTx.map(t => {
+    balance += t.type === 'income' ? Number(t.amount) : -Number(t.amount)
+    return { date: new Date(t.date).toLocaleDateString(), balance }
+  })
+
+  const tooltipStyle = { background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '8px', color: 'var(--text-primary)' }
+
+  if (loading) return <div className="flex items-center justify-center h-64"><LoadingSpinner size="lg" /></div>
+
+  return (
+    <div className="space-y-6">
+      <h1 className="text-2xl font-bold text-[var(--text-primary)]">Charts &amp; Analytics</h1>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <Card>
+          <h2 className="text-base font-semibold text-[var(--text-primary)] mb-4">Expenses by Category</h2>
+          {pieData.length === 0 ? (
+            <p className="text-center text-[var(--text-secondary)] py-12">No expense data yet.</p>
+          ) : (
+            <ResponsiveContainer width="100%" height={280}>
+              <PieChart>
+                <Pie data={pieData} cx="50%" cy="50%" innerRadius={60} outerRadius={100} paddingAngle={3} dataKey="value">
+                  {pieData.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
+                </Pie>
+                <Tooltip formatter={(v) => formatCurrency(v)} contentStyle={tooltipStyle} />
+                <Legend formatter={(value) => <span style={{ color: 'var(--text-secondary)', fontSize: '12px' }}>{value}</span>} />
+              </PieChart>
+            </ResponsiveContainer>
+          )}
+        </Card>
+
+        <Card>
+          <h2 className="text-base font-semibold text-[var(--text-primary)] mb-4">Income vs Expenses (6 months)</h2>
+          <ResponsiveContainer width="100%" height={280}>
+            <BarChart data={monthlyData} barGap={4}>
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+              <XAxis dataKey="name" tick={{ fill: 'var(--text-secondary)', fontSize: 11 }} axisLine={false} tickLine={false} />
+              <YAxis tick={{ fill: 'var(--text-secondary)', fontSize: 11 }} axisLine={false} tickLine={false} tickFormatter={v => `$${v}`} />
+              <Tooltip formatter={(v) => formatCurrency(v)} contentStyle={tooltipStyle} />
+              <Legend formatter={(value) => <span style={{ color: 'var(--text-secondary)', fontSize: '12px' }}>{value}</span>} />
+              <Bar dataKey="income" fill="#4ade80" radius={[4, 4, 0, 0]} name="Income" />
+              <Bar dataKey="expenses" fill="#f87171" radius={[4, 4, 0, 0]} name="Expenses" />
+            </BarChart>
+          </ResponsiveContainer>
+        </Card>
+      </div>
+
+      <Card>
+        <h2 className="text-base font-semibold text-[var(--text-primary)] mb-4">Balance Trend</h2>
+        {balanceTrend.length === 0 ? (
+          <p className="text-center text-[var(--text-secondary)] py-12">No transaction data yet.</p>
+        ) : (
+          <ResponsiveContainer width="100%" height={250}>
+            <LineChart data={balanceTrend}>
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+              <XAxis dataKey="date" tick={{ fill: 'var(--text-secondary)', fontSize: 11 }} axisLine={false} tickLine={false} />
+              <YAxis tick={{ fill: 'var(--text-secondary)', fontSize: 11 }} axisLine={false} tickLine={false} tickFormatter={v => `$${v}`} />
+              <Tooltip formatter={(v) => formatCurrency(v)} contentStyle={tooltipStyle} />
+              <Line type="monotone" dataKey="balance" stroke="#6366f1" strokeWidth={2} dot={false} name="Balance" />
+            </LineChart>
+          </ResponsiveContainer>
+        )}
+      </Card>
+    </div>
+  )
+}
