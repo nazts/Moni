@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import { useTheme } from '../context/ThemeContext'
+import { useSettings } from '../context/SettingsContext'
+import { useTranslation } from 'react-i18next'
 import Card from '../components/ui/Card'
 import Button from '../components/ui/Button'
 import Alert from '../components/ui/Alert'
@@ -9,12 +11,10 @@ import LoadingSpinner from '../components/ui/LoadingSpinner'
 import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
 
-function formatCurrency(amount) {
-  return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amount)
-}
-
 export default function Settings() {
   const { user, signOut } = useAuth()
+  const { formatCurrency } = useSettings()
+  const { t } = useTranslation()
   const { theme, toggleTheme } = useTheme()
   const [rule, setRule] = useState({ necessities_pct: 50, wants_pct: 30, savings_pct: 20 })
   const [loading, setLoading] = useState(true)

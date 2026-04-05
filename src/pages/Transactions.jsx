@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { Plus, Trash2, Filter, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
+import { useSettings } from '../context/SettingsContext'
+import { useTranslation } from 'react-i18next'
 import Card from '../components/ui/Card'
 import Button from '../components/ui/Button'
 import Input from '../components/ui/Input'
@@ -9,17 +11,12 @@ import Modal from '../components/ui/Modal'
 import Alert from '../components/ui/Alert'
 import LoadingSpinner from '../components/ui/LoadingSpinner'
 
-const INCOME_CATEGORIES = ['Salary', 'Freelance', 'Investment', 'Gift', 'Other']
-const EXPENSE_CATEGORIES = ['Food', 'Housing', 'Transport', 'Entertainment', 'Health', 'Education', 'Shopping', 'Utilities', 'Debt Payment', 'Savings', 'Other']
-
-function formatCurrency(amount) {
-  return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amount)
-}
-
 const defaultForm = { type: 'expense', amount: '', category: '', description: '', date: new Date().toISOString().split('T')[0] }
 
 export default function Transactions() {
   const { user } = useAuth()
+  const { formatCurrency } = useSettings()
+  const { t } = useTranslation()
   const [transactions, setTransactions] = useState([])
   const [loading, setLoading] = useState(true)
   const [showModal, setShowModal] = useState(false)
@@ -29,6 +26,9 @@ export default function Transactions() {
   const [alert, setAlert] = useState(null)
   const [filters, setFilters] = useState({ type: '', category: '', dateFrom: '', dateTo: '' })
   const [showFilters, setShowFilters] = useState(false)
+
+  const INCOME_CATEGORIES = [t('cat_salary'), t('cat_freelance'), t('cat_investment'), t('cat_gift'), t('cat_other')]
+  const EXPENSE_CATEGORIES = [t('cat_food'), t('cat_housing'), t('cat_transport'), t('cat_entertainment'), t('cat_health'), t('cat_education'), t('cat_shopping'), t('cat_utilities'), t('cat_debt_payment'), t('cat_savings'), t('cat_other')]
 
   async function fetchTransactions() {
     setLoading(true)
@@ -42,9 +42,9 @@ export default function Transactions() {
 
   const validate = () => {
     const e = {}
-    if (!form.amount || isNaN(form.amount) || Number(form.amount) <= 0) e.amount = 'Enter a valid positive amount'
-    if (!form.category) e.category = 'Select a category'
-    if (!form.date) e.date = 'Date is required'
+    if (!form.amount || isNaN(form.amount) || Number(form.amount) <= 0) e.amount = t('enter_valid_amount')
+    if (!form.category) e.category = t('select_a_category')
+    if (!form.date) e.date = t('date_required')
     setErrors(e)
     return Object.keys(e).length === 0
   }
@@ -64,7 +64,7 @@ export default function Transactions() {
     if (error) {
       setAlert({ type: 'error', message: error.message })
     } else {
-      setAlert({ type: 'success', message: 'Transaction added!' })
+      setAlert({ type: 'success', message: t('transaction_added') })
       setShowModal(false)
       setForm(defaultForm)
       fetchTransactions()
@@ -73,11 +73,11 @@ export default function Transactions() {
   }
 
   const handleDelete = async (id) => {
-    if (!confirm('Delete this transaction?')) return
+    if (!confirm(t('delete_transaction_confirm'))) return
     const { error } = await supabase.from('transactions').delete().eq('id', id)
     if (!error) {
-      setTransactions(t => t.filter(tx => tx.id !== id))
-      setAlert({ type: 'success', message: 'Transaction deleted.' })
+      setTransactions(tx => tx.filter(t => t.id !== id))
+      setAlert({ type: 'success', message: t('transaction_deleted') })
     }
   }
 
@@ -94,15 +94,15 @@ export default function Transactions() {
   const totalFiltered = filtered.reduce((s, t) => s + (t.type === 'income' ? 1 : -1) * Number(t.amount), 0)
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 p-6">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-[var(--text-primary)]">Transactions</h1>
+        <h1 className="text-2xl font-bold text-[var(--text-primary)]">{t('transactions')}</h1>
         <div className="flex gap-2">
           <Button variant="secondary" size="sm" onClick={() => setShowFilters(v => !v)}>
-            <Filter size={16} className="mr-1" /> Filters
+            <Filter size={16} className="mr-1" /> {t('filters')}
           </Button>
           <Button size="sm" onClick={() => { setShowModal(true); setErrors({}); setForm(defaultForm) }}>
-            <Plus size={16} className="mr-1" /> Add
+            <Plus size={16} className="mr-1" /> {t('add')}
           </Button>
         </div>
       </div>
@@ -113,38 +113,38 @@ export default function Transactions() {
         <Card>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             <div>
-              <label className="text-xs text-[var(--text-secondary)] mb-1 block">Type</label>
+              <label className="text-xs text-[var(--text-secondary)] mb-1 block">{t('type')}</label>
               <select className="w-full px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--text-primary)] text-sm" value={filters.type} onChange={e => setFilters(f => ({...f, type: e.target.value}))}>
-                <option value="">All</option>
-                <option value="income">Income</option>
-                <option value="expense">Expense</option>
+                <option value="">{t('all')}</option>
+                <option value="income">{t('income')}</option>
+                <option value="expense">{t('expense')}</option>
               </select>
             </div>
             <div>
-              <label className="text-xs text-[var(--text-secondary)] mb-1 block">Category</label>
+              <label className="text-xs text-[var(--text-secondary)] mb-1 block">{t('category')}</label>
               <select className="w-full px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--text-primary)] text-sm" value={filters.category} onChange={e => setFilters(f => ({...f, category: e.target.value}))}>
-                <option value="">All</option>
+                <option value="">{t('all')}</option>
                 {[...INCOME_CATEGORIES, ...EXPENSE_CATEGORIES].filter((v, i, a) => a.indexOf(v) === i).map(c => <option key={c}>{c}</option>)}
               </select>
             </div>
-            <Input label="From" type="date" value={filters.dateFrom} onChange={e => setFilters(f => ({...f, dateFrom: e.target.value}))} />
-            <Input label="To" type="date" value={filters.dateTo} onChange={e => setFilters(f => ({...f, dateTo: e.target.value}))} />
+            <Input label={t('from')} type="date" value={filters.dateFrom} onChange={e => setFilters(f => ({...f, dateFrom: e.target.value}))} />
+            <Input label={t('to')} type="date" value={filters.dateTo} onChange={e => setFilters(f => ({...f, dateTo: e.target.value}))} />
           </div>
           <Button variant="ghost" size="sm" className="mt-2" onClick={() => setFilters({ type: '', category: '', dateFrom: '', dateTo: '' })}>
-            <X size={14} className="mr-1" /> Clear
+            <X size={14} className="mr-1" /> {t('clear')}
           </Button>
         </Card>
       )}
 
       <Card>
         <div className="flex items-center justify-between mb-3">
-          <p className="text-sm text-[var(--text-secondary)]">{filtered.length} transaction{filtered.length !== 1 ? 's' : ''}</p>
-          <p className={`text-sm font-semibold ${totalFiltered >= 0 ? 'text-green-400' : 'text-red-400'}`}>Net: {formatCurrency(totalFiltered)}</p>
+          <p className="text-sm text-[var(--text-secondary)]">{filtered.length} {t('transactions').toLowerCase()}</p>
+          <p className={`text-sm font-semibold ${totalFiltered >= 0 ? 'text-green-400' : 'text-red-400'}`}>{t('net')}: {formatCurrency(totalFiltered)}</p>
         </div>
         {loading ? (
           <LoadingSpinner />
         ) : filtered.length === 0 ? (
-          <p className="text-center text-[var(--text-secondary)] py-8">No transactions found.</p>
+          <p className="text-center text-[var(--text-secondary)] py-8">{t('no_transactions')}</p>
         ) : (
           <div className="divide-y divide-[var(--border)]">
             {filtered.map(tx => (
@@ -171,33 +171,33 @@ export default function Transactions() {
         )}
       </Card>
 
-      <Modal isOpen={showModal} onClose={() => setShowModal(false)} title="Add Transaction">
+      <Modal isOpen={showModal} onClose={() => setShowModal(false)} title={t('add_transaction')}>
         <form onSubmit={handleAdd} className="space-y-4">
           <div>
-            <label className="text-sm text-[var(--text-secondary)] mb-2 block">Type</label>
+            <label className="text-sm text-[var(--text-secondary)] mb-2 block">{t('type')}</label>
             <div className="flex gap-2">
-              {['income', 'expense'].map(t => (
-                <button key={t} type="button" onClick={() => setForm(f => ({...f, type: t, category: ''}))}
-                  className={`flex-1 py-2 rounded-lg border text-sm font-medium capitalize transition-colors ${form.type === t ? 'border-[var(--accent)] bg-[var(--surface2)] text-[var(--text-primary)]' : 'border-[var(--border)] text-[var(--text-secondary)]'}`}>
-                  {t}
+              {['income', 'expense'].map(tp => (
+                <button key={tp} type="button" onClick={() => setForm(f => ({...f, type: tp, category: ''}))}
+                  className={`flex-1 py-2 rounded-lg border text-sm font-medium capitalize transition-colors ${form.type === tp ? 'border-[var(--accent)] bg-[var(--surface2)] text-[var(--text-primary)]' : 'border-[var(--border)] text-[var(--text-secondary)]'}`}>
+                  {tp === 'income' ? t('income') : t('expense')}
                 </button>
               ))}
             </div>
           </div>
-          <Input label="Amount" type="number" step="0.01" min="0.01" placeholder="0.00" value={form.amount} onChange={e => setForm(f => ({...f, amount: e.target.value}))} error={errors.amount} />
+          <Input label={t('amount')} type="number" step="0.01" min="0.01" placeholder="0.00" value={form.amount} onChange={e => setForm(f => ({...f, amount: e.target.value}))} error={errors.amount} />
           <div>
-            <label className="text-sm text-[var(--text-secondary)] mb-1 block">Category</label>
+            <label className="text-sm text-[var(--text-secondary)] mb-1 block">{t('category')}</label>
             <select className={`w-full px-3 py-2 rounded-lg border ${errors.category ? 'border-red-500' : 'border-[var(--border)]'} bg-[var(--surface)] text-[var(--text-primary)] text-sm`} value={form.category} onChange={e => setForm(f => ({...f, category: e.target.value}))}>
-              <option value="">Select category</option>
+              <option value="">{t('select_category')}</option>
               {categories.map(c => <option key={c}>{c}</option>)}
             </select>
             {errors.category && <p className="text-xs text-red-500 mt-1">{errors.category}</p>}
           </div>
-          <Input label="Description (optional)" placeholder="Brief description..." value={form.description} onChange={e => setForm(f => ({...f, description: e.target.value}))} />
-          <Input label="Date" type="date" value={form.date} onChange={e => setForm(f => ({...f, date: e.target.value}))} error={errors.date} />
+          <Input label={t('description_optional')} placeholder={t('brief_description')} value={form.description} onChange={e => setForm(f => ({...f, description: e.target.value}))} />
+          <Input label={t('date')} type="date" value={form.date} onChange={e => setForm(f => ({...f, date: e.target.value}))} error={errors.date} />
           <div className="flex gap-3 pt-2">
-            <Button type="button" variant="secondary" className="flex-1" onClick={() => setShowModal(false)}>Cancel</Button>
-            <Button type="submit" className="flex-1" loading={submitting}>Add Transaction</Button>
+            <Button type="button" variant="secondary" className="flex-1" onClick={() => setShowModal(false)}>{t('cancel')}</Button>
+            <Button type="submit" className="flex-1" loading={submitting}>{t('add_transaction_btn')}</Button>
           </div>
         </form>
       </Modal>

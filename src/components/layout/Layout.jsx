@@ -1,19 +1,25 @@
 import { useState } from 'react'
-import Navbar from './Navbar'
 import Sidebar from './Sidebar'
+import MobileNav from './MobileNav'
+import OnboardingWizard from '../onboarding/OnboardingWizard'
 
 export default function Layout({ children }) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
 
   return (
-    <div className="min-h-screen bg-[var(--bg)] flex flex-col">
-      <Navbar onMenuToggle={() => setSidebarOpen(o => !o)} menuOpen={sidebarOpen} />
-      <div className="flex flex-1 overflow-hidden">
-        <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
-        <main className="flex-1 overflow-y-auto p-4 md:p-6">
+    <div className="h-screen bg-[var(--bg)] flex overflow-hidden">
+      <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+      <div className="flex-1 flex flex-col overflow-hidden relative">
+        <main className="flex-1 overflow-y-auto pb-24 lg:pb-0">
           {children}
         </main>
+        
+        {/* Mobile Navigation */}
+        <MobileNav isHidden={sidebarOpen} onOpenMenu={() => setSidebarOpen(true)} />
       </div>
+
+      {/* Global Onboarding Overlay */}
+      <OnboardingWizard />
     </div>
   )
 }

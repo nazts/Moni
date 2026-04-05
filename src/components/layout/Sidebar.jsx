@@ -1,46 +1,147 @@
 import { NavLink } from 'react-router-dom'
-import { LayoutDashboard, ArrowLeftRight, Target, CreditCard, BarChart2, Settings, X } from 'lucide-react'
-
-const links = [
-  { to: '/', label: 'Dashboard', icon: LayoutDashboard },
-  { to: '/transactions', label: 'Transactions', icon: ArrowLeftRight },
-  { to: '/savings', label: 'Savings Goals', icon: Target },
-  { to: '/debts', label: 'Debts', icon: CreditCard },
-  { to: '/charts', label: 'Charts', icon: BarChart2 },
-  { to: '/settings', label: 'Settings', icon: Settings },
-]
+import { LayoutDashboard, ArrowLeftRight, Target, CreditCard, BarChart2, Settings, X, Shield, Globe, Coins, Sun, Moon, LogOut } from 'lucide-react'
+import { useAuth } from '../../context/AuthContext'
+import { useSettings } from '../../context/SettingsContext'
+import { useTheme } from '../../context/ThemeContext'
+import { useTranslation } from 'react-i18next'
+import CurrencyPicker from '../ui/CurrencyPicker'
 
 export default function Sidebar({ open, onClose }) {
+  const { user, isAdmin, signOut } = useAuth()
+  const { t } = useTranslation()
+  const { language, setLanguage, currency, setCurrency, supportedCurrencies } = useSettings()
+  const { theme, toggleTheme } = useTheme()
+
+  const mainLinks = [
+    { to: '/', label: 'Inicio', icon: LayoutDashboard },
+    { to: '/transactions', label: t('transactions'), icon: ArrowLeftRight },
+    { to: '/charts', label: t('charts'), icon: BarChart2 },
+  ]
+
+  const financeLinks = [
+    { to: '/savings', label: t('savings'), icon: Target },
+    { to: '/debts', label: t('debts'), icon: CreditCard },
+    { to: '/settings', label: t('settings'), icon: Settings },
+  ]
+
+  const adminLink = isAdmin ? { to: '/admin', label: t('admin_panel'), icon: Shield } : null
+
+  const userInitials = user?.email ? user.email.substring(0, 2).toUpperCase() : 'U'
+
+    const isActive = ({ isActive }) =>
+    `flex items-center gap-[10px] py-[10px] px-5 cursor-pointer text-[13.5px] transition-all duration-150 border-l-2 ${
+      isActive
+        ? 'border-l-[var(--sidebar-accent)] bg-[rgba(247,225,192,0.08)]'
+        : 'border-l-transparent hover:bg-[rgba(247,225,192,0.05)]'
+    }`
+
+  const linkClass = (active) =>
+    `flex items-center gap-[10px] py-[10px] px-5 cursor-pointer text-[13.5px] transition-all duration-150 border-l-2 ${
+      active
+        ? 'text-[var(--sidebar-accent)] border-l-[var(--sidebar-accent)] bg-[rgba(247,225,192,0.08)]'
+        : 'text-[var(--sidebar-muted)] border-l-transparent hover:text-[var(--sidebar-text)] hover:bg-[rgba(247,225,192,0.05)]'
+    }`
+
   return (
     <>
-      {open && <div className="fixed inset-0 bg-black/50 z-30 lg:hidden" onClick={onClose} />}
-      <aside className={`fixed top-0 left-0 h-full w-64 bg-[var(--surface)] border-r border-[var(--border)] z-40 transform transition-transform duration-200 lg:static lg:transform-none lg:translate-x-0 ${open ? 'translate-x-0' : '-translate-x-full'}`}>
-        <div className="flex items-center justify-between p-4 lg:hidden border-b border-[var(--border)]">
-          <span className="font-bold text-[var(--text-primary)]">Menu</span>
-          <button onClick={onClose} className="text-[var(--text-secondary)]"><X size={20}/></button>
+      <div 
+        className={`fixed inset-0 bg-black/60 z-30 lg:hidden backdrop-blur-sm transition-opacity duration-300 ${open ? 'opacity-100' : 'opacity-0 pointer-events-none'}`} 
+        onClick={onClose} 
+      />
+      <aside className={`fixed top-0 left-0 h-full w-[220px] z-40 transform transition-transform duration-200 lg:static lg:transform-none lg:translate-x-0 flex flex-col ${open ? 'translate-x-0' : '-translate-x-full'}`}
+        style={{ background: 'var(--sidebar-bg)', borderRight: '1px solid var(--sidebar-border)' }}>
+        
+        {/* Logo */}
+        <div className="flex items-center gap-[10px] px-5 pt-6 pb-7">
+          <div className="w-8 h-8 rounded-lg flex items-center justify-center font-bold text-[16px]"
+            style={{ background: 'var(--sidebar-accent)', color: 'var(--sidebar-bg)' }}>M</div>
+          <span className="text-[18px] font-semibold tracking-tight" style={{ color: 'var(--sidebar-text)' }}>Moni</span>
         </div>
-        <div className="lg:pt-6 pt-2">
-          <nav className="space-y-1 px-3">
-            {/* eslint-disable-next-line no-unused-vars */}
-            {links.map(({ to, label, icon: Icon }) => (
-              <NavLink
-                key={to}
-                to={to}
-                end={to === '/'}
-                onClick={onClose}
-                className={({ isActive }) =>
-                  `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
-                    isActive
-                      ? 'bg-[var(--surface2)] text-[var(--text-primary)]'
-                      : 'text-[var(--text-secondary)] hover:bg-[var(--surface2)] hover:text-[var(--text-primary)]'
-                  }`
-                }
-              >
-                <Icon size={18} />
-                {label}
+
+        {/* Mobile close */}
+        <button onClick={onClose} className="lg:hidden absolute top-4 right-4" style={{ color: 'var(--sidebar-muted)' }}>
+          <X size={20} />
+        </button>
+
+        {/* Main nav */}
+        <div className="flex-1 overflow-y-auto">
+          <div className="text-[10px] uppercase tracking-[1.2px] px-5 pb-2 mt-1" style={{ color: 'var(--sidebar-muted)', opacity: 0.5 }}>Principal</div>
+          {mainLinks.map(({ to, icon: Icon, label }) => (
+            <NavLink key={to} to={to} end={to === '/'} onClick={onClose}
+              className={({ isActive }) => linkClass(isActive)}>
+              <Icon size={16} className="opacity-80 flex-shrink-0" />
+              {label}
+            </NavLink>
+          ))}
+
+          <div className="text-[10px] uppercase tracking-[1.2px] px-5 pb-2 mt-4" style={{ color: 'var(--sidebar-muted)', opacity: 0.5 }}>Finanzas</div>
+          {financeLinks.map(({ to, icon: Icon, label }) => (
+            <NavLink key={to} to={to} onClick={onClose}
+              className={({ isActive }) => linkClass(isActive)}>
+              <Icon size={16} className="opacity-80 flex-shrink-0" />
+              {label}
+            </NavLink>
+          ))}
+
+          {adminLink && (
+            <>
+              <div className="text-[10px] uppercase tracking-[1.2px] px-5 pb-2 mt-4" style={{ color: 'var(--sidebar-muted)', opacity: 0.5 }}>Sistema</div>
+              <NavLink to={adminLink.to} onClick={onClose}
+                className={({ isActive }) => linkClass(isActive)}>
+                <adminLink.icon size={16} className="opacity-80 flex-shrink-0" />
+                {adminLink.label}
               </NavLink>
-            ))}
-          </nav>
+            </>
+          )}
+        </div>
+
+        {/* Quick settings */}
+        <div className="px-4 py-3 space-y-2" style={{ borderTop: '1px solid var(--sidebar-border)' }}>
+          <div className="flex items-center justify-between text-[12px]" style={{ color: 'var(--sidebar-muted)' }}>
+            <span className="flex items-center gap-2"><Globe size={14} /> {t('language')}</span>
+            <select value={language} onChange={(e) => setLanguage(e.target.value)}
+              style={{ background: 'var(--sidebar-bg)', color: 'var(--sidebar-text)' }}
+              className="border-none text-[12px] cursor-pointer focus:outline-none">
+              <option value="en">English</option>
+              <option value="es">Español</option>
+            </select>
+          </div>
+          <div className="flex items-center justify-between text-[12px]" style={{ color: 'var(--sidebar-muted)' }}>
+            <span className="flex items-center gap-2"><Coins size={14} /> {t('currency')}</span>
+            <CurrencyPicker value={currency} onChange={setCurrency} />
+          </div>
+        </div>
+
+        {/* User profile */}
+        <div className="px-4 py-3" style={{ borderTop: '1px solid var(--sidebar-border)' }}>
+          <div className="flex items-center gap-[10px]">
+            <div className="w-8 h-8 rounded-full flex items-center justify-center text-[12px] font-semibold flex-shrink-0"
+              style={{ background: 'rgba(247,225,192,0.2)', color: 'var(--sidebar-accent)' }}>
+              {userInitials}
+            </div>
+            <div className="flex-1 min-w-0">
+              <div className="text-[13px] font-medium truncate" style={{ color: 'var(--sidebar-text)' }}>{user?.email?.split('@')[0] || 'User'}</div>
+              <div className="text-[11px]" style={{ color: 'var(--sidebar-muted)', opacity: 0.6 }}>{t('free_plan')}</div>
+            </div>
+            {/* Theme toggle */}
+            <button
+              onClick={toggleTheme}
+              title={t('theme')}
+              className="w-7 h-7 rounded-lg flex items-center justify-center transition-colors flex-shrink-0"
+              style={{ background: 'rgba(247,225,192,0.08)', color: 'var(--sidebar-muted)' }}
+            >
+              {theme === 'dark' ? <Sun size={13} /> : <Moon size={13} />}
+            </button>
+            {/* Logout */}
+            <button
+              onClick={signOut}
+              title={t('logout')}
+              className="w-7 h-7 rounded-lg flex items-center justify-center transition-colors flex-shrink-0"
+              style={{ background: 'rgba(247,225,192,0.08)', color: 'var(--sidebar-muted)' }}
+            >
+              <LogOut size={13} />
+            </button>
+          </div>
         </div>
       </aside>
     </>
