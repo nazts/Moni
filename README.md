@@ -1,81 +1,102 @@
-# Moni — Personal Finance App
+# Moni — Advanced Personal Finance SaaS
 
-A full-featured personal finance web application built with React 18, Vite, TailwindCSS, and Supabase.
+Moni is a professional, multi-tenant personal finance application built to help users seamlessly manage their financial lives. Featuring a modern tech stack (React 18 + Supabase), Moni combines ultra-responsive UI aesthetics with powerful deep-level mechanics like high-precision decimal storage, internationalization, global currency conversion, and rule-based budget forecasting.
 
-## Features
+## 🚀 Key Features
 
-- **Authentication** — Register/login with Supabase Auth; protected routes; session persistence
-- **Dashboard** — Balance overview, monthly income/expenses, 50/30/20 rule preview, recent transactions
-- **Transactions** — Add income & expense entries with category, description, and date; filter by type/category/date range; delete
-- **Savings Goals** — Create goals with target amounts, track contributions, visual progress bars
-- **Debts** — Track debts with creditor, due date, and overdue detection; mark as paid
-- **Charts** — Expense breakdown (donut), monthly income vs expenses (bar), balance trend (line) via Recharts
-- **Settings** — Customise 50/30/20 split (must sum to 100%), toggle dark/light theme, export monthly PDF report
-- **PWA** — `manifest.json` + service worker for offline caching
-- **Responsive** — Works on mobile (320 px+), tablet, and desktop
+### 1. Smart Onboarding & Profile Customization
+- **Multi-step Onboarding Wizard**: A beautifully animated modal process that gathers personal details, exact income flow (fixed/variable, exact payday frequencies), fixed expenses, and primary financial goals.
+- **Dynamic 50/30/20 Budgeting**: The onboarding flow mathematically computes necessary funds against user income, suggesting personalized allocations and allowing custom interactive slider configurations.
+- **Automated Entity Creation**: Sets up user goals and saving ratios automatically behind the scenes based on onboarding questionnaire results.
 
-## Tech Stack
+### 2. Multi-Language & Global Currency
+- **Internationalization (i18n)**: Fully integrated translations for English & Spanish across the entire platform.
+- **Currency Agnosticism**: Deep backend architecture powered by a `SettingsContext` that stores transactions in Base USD (High Precision `DECIMAL(16,6)`) while rendering everything locally according to user-selected native currencies and exchange rates.
+
+### 3. Core Financial modules
+- **Intelligent Dashboard**: Features a quick-action center, available balances, real-time "Tu Plan de Vida" budget allocation distributions, and recent interactive activity slices.
+- **Income to Goal Mapping**: Seamlessly link sudden incomes or monthly salaries directly towards specific saving goals from the quick action modal.
+- **Goal & Debt Control**: Complete tracking capabilities featuring target amounts, visual progress bars, due dates, overdue logic, and historical payment logs. 
+- **Advanced Charts & Analytics**: Insightful data visualizations (Donuts, Line, Bar) powered by Recharts.
+
+### 4. Admin & Security
+- **Role-Based Access Control**: Dedicated `/admin` interface protected by granular Supabase privileges to manage global user states, monitor system transactions, and suspend accounts.
+- **Row-Level Security (RLS)**: Highly secured Supabase database that isolates multi-tenant information per `user_id`.
+
+### 5. UI/UX Design Excellence
+- **Vibrant & Smooth Aesthetic**: iOS-inspired slide-down modals, mobile backdrop-blurs, customized Tailwind color tokens (Givry, Sisal, Matte Black).
+- **Framer Motion Integration**: Wait-aware transitional animations ensuring visual cohesion across routing and conditional rendering.
+- **Global Input Polish**: Native HTML number spinners have been completely neutralized across all browser engines (`-webkit-appearance` & `-moz-appearance`) for pure, clean box designs.
+- **Responsive Mastery**: Absolute perfection from 320px mobile screens up to extreme ultrawide desktops.
+
+---
+
+## 🏗️ Tech Stack
 
 | Layer | Technology |
 |---|---|
-| Frontend | React 18 + Vite |
-| Styling | TailwindCSS 3 (dark/light via CSS variables) |
-| Backend / Auth | Supabase |
+| Frontend | React 18 / Vite |
+| Styling | TailwindCSS 3, Vanilla CSS Vars |
+| Animations | Framer Motion |
+| Backend & Auth | Supabase (PostgreSQL + GoTrue + RLS) |
+| Localization | i18next + react-i18next |
 | Charts | Recharts |
-| PDF Export | jsPDF + jspdf-autotable |
-| Routing | React Router DOM v6 |
+| Export Engine | jsPDF + jspdf-autotable |
 | Icons | Lucide React |
 
-## Getting Started
+---
 
-### 1. Clone & install
+## 🛠️ Getting Started
 
+### 1. Clone & Install
 ```bash
 git clone <repo-url>
 cd Moni
 npm install
 ```
 
-### 2. Configure Supabase
-
-Copy `.env.example` to `.env` and fill in your project credentials:
-
+### 2. Configure Environment Variables
+Copy `.env.example` to `.env` and fill in your Supabase connection strings:
 ```bash
 cp .env.example .env
 ```
-
 ```env
 VITE_SUPABASE_URL=https://your-project.supabase.co
 VITE_SUPABASE_ANON_KEY=your-anon-key-here
 ```
 
-### 3. Set up the database
+### 3. Setup Supabase Datastore
+Run the provided highly optimized SQL files in your Supabase **SQL Editor**:
+1. Execute `supabase/full_setup.sql` to initialize all Core tables (`profiles`, `transactions`, `savings_goals`, `debts`, `savings_rule`) and standard RLS policies.
+2. Execute `supabase/fix_rls_recursion.sql` to apply the optimized non-recursive admin checks.
+3. *Important:* Run the onboarding column upgrade: Let the onboarding script alter `profiles` with onboarding JSONB flags, `first_name`, and `last_name`.
+4. Ensure the columns maintain precision `DECIMAL(16,6)` to avoid trailing fraction truncation.
 
-Run the SQL in `supabase/schema.sql` in your Supabase project's **SQL Editor**. This creates the four tables (`transactions`, `savings_goals`, `debts`, `savings_rule`) and enables Row-Level Security policies.
-
-### 4. Run locally
-
+### 4. Boot the Server
 ```bash
 npm run dev
 ```
 
-### 5. Build for production
-
+### 5. Production Build
 ```bash
 npm run build
 ```
 
-## Project Structure
+---
+
+## 📂 Project Structure
 
 ```
 src/
   components/
-    layout/   # Navbar, Sidebar, Layout
-    ui/       # Button, Input, Modal, Alert, Card, LoadingSpinner
-  context/    # AuthContext, ThemeContext
-  lib/        # supabase.js client
+    layout/      # Dynamic Layout, Responsive MobileNav, Animated Sidebar
+    onboarding/  # Multi-step OnboardingWizard engine
+    ui/          # Reusable tokens (Button, Input, Alert, Modal, Spinners)
+  context/       # AuthContext, ThemeContext, SettingsContext (Currency engine)
+  lib/           # Supabase connection client
   pages/
-    Auth/     # Login, Register
+    Admin/       # Global Admin Dashboard
+    Auth/        # Login & Advanced Registration
     Dashboard.jsx
     Transactions.jsx
     SavingsGoals.jsx
@@ -83,8 +104,7 @@ src/
     Charts.jsx
     Settings.jsx
 supabase/
-  schema.sql  # Database schema + RLS policies
-public/
-  manifest.json
-  sw.js
+  full_setup.sql
+  fix_rls_recursion.sql
+  add_onboarding.sql
 ```
