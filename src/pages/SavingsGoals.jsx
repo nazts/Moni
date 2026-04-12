@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
-import { Plus, Trash2, PlusCircle, Edit2 } from 'lucide-react'
+import { Plus, Trash2, PlusCircle, Edit2, WifiOff } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import { useSettings } from '../context/SettingsContext'
+import { useOfflineQueue } from '../context/OfflineQueueContext'
 import { useTranslation } from 'react-i18next'
 import Card from '../components/ui/Card'
 import Button from '../components/ui/Button'
@@ -10,11 +11,13 @@ import Input from '../components/ui/Input'
 import Modal from '../components/ui/Modal'
 import Alert from '../components/ui/Alert'
 import LoadingSpinner from '../components/ui/LoadingSpinner'
+import { useConfirm } from '../components/ui/ConfirmModal'
 
 export default function SavingsGoals() {
   const { user } = useAuth()
   const { formatCurrency, currency, convertToUSD, convertFromUSD } = useSettings()
   const { t } = useTranslation()
+  const { mutate, isOnline } = useOfflineQueue()
   const [goals, setGoals] = useState([])
   const [loading, setLoading] = useState(true)
   const [showAddGoal, setShowAddGoal] = useState(false)
@@ -26,16 +29,28 @@ export default function SavingsGoals() {
   const [errors, setErrors] = useState({})
   const [submitting, setSubmitting] = useState(false)
   const [alert, setAlert] = useState(null)
+  const { confirmModal, requestConfirm } = useConfirm()
+
+  const CACHE_KEY = `goals_${user?.id}`
 
   async function fetchGoals() {
-    setLoading(true)
+    const cached = localStorage.getItem(CACHE_KEY)
+    if (cached) {
+      try { setGoals(JSON.parse(cached)); setLoading(false) } catch(e){}
+    } else setLoading(true)
+
+    if (!isOnline) { setLoading(false); return }
+
     const { data } = await supabase.from('savings_goals').select('*').eq('user_id', user.id).order('created_at', { ascending: false })
-    if (data) setGoals(data)
+    if (data) {
+      setGoals(data)
+      localStorage.setItem(CACHE_KEY, JSON.stringify(data))
+    }
     setLoading(false)
   }
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { if (user) fetchGoals() }, [user])
+  useEffect(() => { if (user) fetchGoals() }, [user, isOnline])
 
   const validateGoal = () => {
     const e = {}
@@ -49,20 +64,30 @@ export default function SavingsGoals() {
     e.preventDefault()
     if (!validateGoal()) return
     setSubmitting(true)
-    const { error } = await supabase.from('savings_goals').insert({
+
+    const payload = {
       user_id: user.id,
       name: form.name.trim(),
       target_amount: convertToUSD(Number(form.target_amount)),
       description: form.description.trim(),
       current_amount: 0,
-    })
-    if (error) setAlert({ type: 'error', message: error.message })
-    else {
+    }
+
+    const { offline, localId } = await mutate('savings_goals', 'insert', payload)
+
+    if (offline) {
+      const localRecord = { ...payload, id: localId, _local: true, created_at: new Date().toISOString() }
+      const updated = [localRecord, ...goals]
+      setGoals(updated)
+      localStorage.setItem(CACHE_KEY, JSON.stringify(updated))
+      setAlert({ type: 'warning', message: t('saved_offline') || 'Guardado localmente. Se sincronizará luego.' })
+    } else {
       setAlert({ type: 'success', message: 'Goal created!' })
-      setShowAddGoal(false)
-      setForm({ name: '', target_amount: '', description: '' })
       fetchGoals()
     }
+
+    setShowAddGoal(false)
+    setForm({ name: '', target_amount: '', description: '' })
     setSubmitting(false)
   }
 
@@ -73,14 +98,19 @@ export default function SavingsGoals() {
     if (!goal) return
     setSubmitting(true)
     const newAmount = Number(goal.current_amount) + convertToUSD(Number(contribution))
-    const { error } = await supabase.from('savings_goals').update({ current_amount: newAmount }).eq('id', goal.id)
-    if (error) setAlert({ type: 'error', message: error.message })
-    else {
-      setAlert({ type: 'success', message: 'Contribution added!' })
-      setShowContribute(null)
-      setContribution('')
-      fetchGoals()
+    
+    // Optimistic update
+    const updated = goals.map(g => g.id === goal.id ? { ...g, current_amount: newAmount } : g)
+    setGoals(updated)
+    localStorage.setItem(CACHE_KEY, JSON.stringify(updated))
+
+    if (!goal._local) {
+      await mutate('savings_goals', 'update', { current_amount: newAmount }, { column: 'id', value: goal.id })
     }
+
+    setAlert({ type: 'success', message: 'Contribution added!' })
+    setShowContribute(null)
+    setContribution('')
     setSubmitting(false)
   }
 
@@ -90,24 +120,41 @@ export default function SavingsGoals() {
     const goal = goals.find(g => g.id === showEditGoal)
     if (!goal) return
     setSubmitting(true)
-    const { error } = await supabase.from('savings_goals').update({ target_amount: convertToUSD(Number(editAmount)) }).eq('id', goal.id)
-    if (error) setAlert({ type: 'error', message: error.message })
-    else {
-      setAlert({ type: 'success', message: t('saved_successfully') || 'Updated successfully' })
-      setShowEditGoal(null)
-      setEditAmount('')
-      fetchGoals()
+    
+    const newTarget = convertToUSD(Number(editAmount))
+    const updated = goals.map(g => g.id === goal.id ? { ...g, target_amount: newTarget } : g)
+    setGoals(updated)
+    localStorage.setItem(CACHE_KEY, JSON.stringify(updated))
+
+    if (!goal._local) {
+        await mutate('savings_goals', 'update', { target_amount: newTarget }, { column: 'id', value: goal.id })
     }
+
+    setAlert({ type: 'success', message: t('saved_successfully') || 'Updated successfully' })
+    setShowEditGoal(null)
+    setEditAmount('')
     setSubmitting(false)
   }
 
-  const handleDelete = async (id) => {
-    if (!confirm('Delete this goal?')) return
-    const { error } = await supabase.from('savings_goals').delete().eq('id', id)
-    if (!error) {
-      setGoals(g => g.filter(x => x.id !== id))
-      setAlert({ type: 'success', message: t('goal_deleted') })
+  const handleDeleteGoal = async (id) => {
+    const ok = await requestConfirm(t('delete_goal_confirm') || '¿Eliminar esta meta?')
+    if (!ok) return
+    
+    const goal = goals.find(g => g.id === id)
+
+    if (goal?._local) {
+      const updated = goals.filter(x => x.id !== id)
+      setGoals(updated)
+      localStorage.setItem(CACHE_KEY, JSON.stringify(updated))
+      return
     }
+
+    const { offline } = await mutate('savings_goals', 'delete', null, { column: 'id', value: id })
+
+    const updated = goals.filter(x => x.id !== id)
+    setGoals(updated)
+    localStorage.setItem(CACHE_KEY, JSON.stringify(updated))
+    setAlert({ type: offline ? 'warning' : 'success', message: offline ? (t('deleted_offline') || 'Eliminado localmente.') : 'Goal deleted!' })
   }
 
   const totalSaved = goals.reduce((s, g) => s + Number(g.current_amount), 0)
@@ -115,12 +162,21 @@ export default function SavingsGoals() {
 
   return (
     <div className="space-y-4 p-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-[var(--text-primary)]">{t('savings')}</h1>
+      <div className="flex items-end justify-between">
+        <div>
+          <span className="text-[11px] text-[var(--text-secondary)] uppercase tracking-[1.5px]">{t('finance')}</span>
+          <h1 className="page-heading">{t('savings')}</h1>
+        </div>
         <Button size="sm" onClick={() => { setShowAddGoal(true); setErrors({}) }}>
           <Plus size={16} className="mr-1" /> {t('new_goal')}
         </Button>
       </div>
+
+      {!isOnline && (
+        <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-zinc-800/60 border border-zinc-700 text-zinc-400 text-xs">
+          <WifiOff size={13} /> Sin conexión — los cambios se guardarán localmente
+        </div>
+      )}
 
       {alert && <Alert type={alert.type} message={alert.message} onClose={() => setAlert(null)} />}
 
@@ -157,7 +213,10 @@ export default function SavingsGoals() {
               <Card key={goal.id}>
                 <div className="flex items-start justify-between mb-3">
                   <div>
-                    <h3 className="font-semibold text-[var(--text-primary)]">{goal.name}</h3>
+                    <div className="flex items-center gap-2">
+                        <h3 className="font-semibold text-[var(--text-primary)]">{goal.name}</h3>
+                        {goal._local && <span className="text-[10px] px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-500 border border-zinc-700">local</span>}
+                    </div>
                     {goal.description && <p className="text-xs text-[var(--text-secondary)] mt-0.5">{goal.description}</p>}
                   </div>
                   <div className="flex items-center">
@@ -228,7 +287,7 @@ export default function SavingsGoals() {
         <form onSubmit={handleEditAmount} className="space-y-4">
           <div className="bg-[rgba(240,180,41,0.1)] border border-[rgba(240,180,41,0.2)] rounded-[10px] p-3 mb-2 flex gap-3">
             <span className="text-[16px]">⚠️</span>
-            <p className="text-[12px] text-[rgba(255,255,255,0.7)] leading-relaxed">
+            <p className="text-[12px] text-[var(--text-secondary)] leading-relaxed">
               El monto se actualizará usando tu moneda global actual (<strong className="text-[var(--accent)]">{currency}</strong>). Si cambiaste tu moneda recientemente, asegúrate de escribir el valor equivalente correcto.
             </p>
           </div>
@@ -239,6 +298,7 @@ export default function SavingsGoals() {
           </div>
         </form>
       </Modal>
+      {confirmModal}
     </div>
   )
 }

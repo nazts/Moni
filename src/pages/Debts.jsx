@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
-import { Plus, Trash2, CheckCircle, Circle, AlertCircle } from 'lucide-react'
+import { Plus, Trash2, CheckCircle, Circle, AlertCircle, WifiOff } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import { useSettings } from '../context/SettingsContext'
+import { useOfflineQueue } from '../context/OfflineQueueContext'
 import { useTranslation } from 'react-i18next'
 import Card from '../components/ui/Card'
 import Button from '../components/ui/Button'
@@ -10,6 +11,7 @@ import Input from '../components/ui/Input'
 import Modal from '../components/ui/Modal'
 import Alert from '../components/ui/Alert'
 import LoadingSpinner from '../components/ui/LoadingSpinner'
+import { useConfirm } from '../components/ui/ConfirmModal'
 
 const defaultForm = { creditor: '', amount: '', description: '', due_date: '' }
 
@@ -17,6 +19,7 @@ export default function Debts() {
   const { user } = useAuth()
   const { formatCurrency } = useSettings()
   const { t } = useTranslation()
+  const { mutate, isOnline } = useOfflineQueue()
   const [debts, setDebts] = useState([])
   const [loading, setLoading] = useState(true)
   const [showModal, setShowModal] = useState(false)
@@ -25,16 +28,30 @@ export default function Debts() {
   const [submitting, setSubmitting] = useState(false)
   const [alert, setAlert] = useState(null)
   const [filter, setFilter] = useState('all')
+  const { confirmModal, requestConfirm } = useConfirm()
+
+  const CACHE_KEY = `debts_${user?.id}`
 
   async function fetchDebts() {
-    setLoading(true)
-    const { data } = await supabase.from('debts').select('*').eq('user_id', user.id).order('created_at', { ascending: false })
-    if (data) setDebts(data)
+    const cached = localStorage.getItem(CACHE_KEY)
+    if (cached) {
+      try { setDebts(JSON.parse(cached)); setLoading(false) } catch(e){}
+    } else setLoading(true)
+
+    if (!isOnline) { setLoading(false); return }
+
+    const { data, error } = await supabase.from('debts').select('*').eq('user_id', user.id).order('created_at', { ascending: false })
+    if (error) {
+      console.error('Error fetching debts:', error)
+    } else if (data) {
+      setDebts(data)
+      localStorage.setItem(CACHE_KEY, JSON.stringify(data))
+    }
     setLoading(false)
   }
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { if (user) fetchDebts() }, [user])
+  useEffect(() => { if (user) fetchDebts() }, [user, isOnline])
 
   const validate = () => {
     const e = {}
@@ -48,36 +65,63 @@ export default function Debts() {
     e.preventDefault()
     if (!validate()) return
     setSubmitting(true)
-    const { error } = await supabase.from('debts').insert({
+
+    const payload = {
       user_id: user.id,
       creditor: form.creditor.trim(),
       amount: Number(form.amount),
       description: form.description.trim(),
       due_date: form.due_date || null,
       is_paid: false,
-    })
-    if (error) setAlert({ type: 'error', message: error.message })
-    else {
+    }
+
+    const { offline, localId } = await mutate('debts', 'insert', payload)
+
+    if (offline) {
+      const localRecord = { ...payload, id: localId, _local: true, created_at: new Date().toISOString() }
+      const updated = [localRecord, ...debts]
+      setDebts(updated)
+      localStorage.setItem(CACHE_KEY, JSON.stringify(updated))
+      setAlert({ type: 'warning', message: t('saved_offline') || '¡Guardado localmente! Se sincronizará al reconectarse.' })
+    } else {
       setAlert({ type: 'success', message: t('debt_added') })
-      setShowModal(false)
-      setForm(defaultForm)
       fetchDebts()
     }
+
+    setShowModal(false)
+    setForm(defaultForm)
     setSubmitting(false)
   }
 
   const togglePaid = async (debt) => {
-    const { error } = await supabase.from('debts').update({ is_paid: !debt.is_paid }).eq('id', debt.id)
-    if (!error) setDebts(d => d.map(x => x.id === debt.id ? {...x, is_paid: !x.is_paid} : x))
+    const newValue = !debt.is_paid
+    // Optimistic update first
+    const updated = debts.map(x => x.id === debt.id ? {...x, is_paid: newValue} : x)
+    setDebts(updated)
+    localStorage.setItem(CACHE_KEY, JSON.stringify(updated))
+
+    if (debt._local) return // local-only records don't need a remote call
+
+    await mutate('debts', 'update', { is_paid: newValue }, { column: 'id', value: debt.id })
   }
 
-  const handleDelete = async (id) => {
-    if (!confirm(t('delete_debt_confirm'))) return
-    const { error } = await supabase.from('debts').delete().eq('id', id)
-    if (!error) {
-      setDebts(d => d.filter(x => x.id !== id))
-      setAlert({ type: 'success', message: t('debt_deleted') })
+  const handleDelete = async (debt) => {
+    const ok = await requestConfirm(t('delete_debt_confirm'))
+    if (!ok) return
+
+    if (debt._local) {
+      const updated = debts.filter(x => x.id !== debt.id)
+      setDebts(updated)
+      localStorage.setItem(CACHE_KEY, JSON.stringify(updated))
+      return
     }
+
+    const { offline } = await mutate('debts', 'delete', null, { column: 'id', value: debt.id })
+
+    const updated = debts.filter(x => x.id !== debt.id)
+    setDebts(updated)
+    localStorage.setItem(CACHE_KEY, JSON.stringify(updated))
+    setAlert({ type: offline ? 'warning' : 'success', message: offline ? (t('deleted_offline') || 'Eliminado localmente.') : t('debt_deleted') })
   }
 
   const filterOptions = [
@@ -93,12 +137,21 @@ export default function Debts() {
 
   return (
     <div className="space-y-4 p-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-[var(--text-primary)]">{t('debts')}</h1>
+      <div className="flex items-end justify-between">
+        <div>
+          <span className="text-[11px] text-[var(--text-secondary)] uppercase tracking-[1.5px]">{t('finance')}</span>
+          <h1 className="page-heading">{t('debts')}</h1>
+        </div>
         <Button size="sm" onClick={() => { setShowModal(true); setErrors({}); setForm(defaultForm) }}>
           <Plus size={16} className="mr-1" /> {t('add_debt')}
         </Button>
       </div>
+
+      {!isOnline && (
+        <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-zinc-800/60 border border-zinc-700 text-zinc-400 text-xs">
+          <WifiOff size={13} /> Sin conexión — los cambios se guardarán localmente
+        </div>
+      )}
 
       {alert && <Alert type={alert.type} message={alert.message} onClose={() => setAlert(null)} />}
 
@@ -151,6 +204,7 @@ export default function Debts() {
                     <div>
                       <div className="flex items-center gap-2">
                         <h3 className={`font-semibold ${debt.is_paid ? 'line-through text-[var(--text-secondary)]' : 'text-[var(--text-primary)]'}`}>{debt.creditor}</h3>
+                        {debt._local && <span className="text-[10px] px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-500 border border-zinc-700">local</span>}
                         {isOverdue && (
                           <span className="flex items-center gap-1 text-xs text-red-400">
                             <AlertCircle size={12} />{t('overdue')}
@@ -163,7 +217,7 @@ export default function Debts() {
                   </div>
                   <div className="flex items-center gap-2 flex-shrink-0">
                     <span className={`font-semibold ${debt.is_paid ? 'text-[var(--text-secondary)] line-through' : 'text-red-400'}`}>{formatCurrency(debt.amount)}</span>
-                    <button onClick={() => handleDelete(debt.id)} className="text-[var(--text-secondary)] hover:text-red-400 transition-colors p-1">
+                    <button onClick={() => handleDelete(debt)} className="text-[var(--text-secondary)] hover:text-red-400 transition-colors p-1">
                       <Trash2 size={15} />
                     </button>
                   </div>
@@ -186,6 +240,7 @@ export default function Debts() {
           </div>
         </form>
       </Modal>
+      {confirmModal}
     </div>
   )
 }

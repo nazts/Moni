@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router-dom'
-import { LayoutDashboard, ArrowLeftRight, Target, CreditCard, BarChart2, Settings, X, Shield, Globe, Coins, Sun, Moon, LogOut } from 'lucide-react'
+import { LayoutDashboard, ArrowLeftRight, Target, CreditCard, BarChart2, Settings, X, Shield, Globe, Coins, Sun, Moon, LogOut, FileText } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useSettings } from '../../context/SettingsContext'
 import { useTheme } from '../../context/ThemeContext'
@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next'
 import CurrencyPicker from '../ui/CurrencyPicker'
 
 export default function Sidebar({ open, onClose }) {
-  const { user, isAdmin, signOut } = useAuth()
+  const { user, profile, isAdmin, signOut } = useAuth()
   const { t } = useTranslation()
   const { language, setLanguage, currency, setCurrency, supportedCurrencies } = useSettings()
   const { theme, toggleTheme } = useTheme()
@@ -21,6 +21,7 @@ export default function Sidebar({ open, onClose }) {
   const financeLinks = [
     { to: '/savings', label: t('savings'), icon: Target },
     { to: '/debts', label: t('debts'), icon: CreditCard },
+    { to: '/report', label: t('monthly_report') || 'Reporte', icon: FileText },
     { to: '/settings', label: t('settings'), icon: Settings },
   ]
 
@@ -55,7 +56,10 @@ export default function Sidebar({ open, onClose }) {
         <div className="flex items-center gap-[10px] px-5 pt-6 pb-7">
           <div className="w-8 h-8 rounded-lg flex items-center justify-center font-bold text-[16px]"
             style={{ background: 'var(--sidebar-accent)', color: 'var(--sidebar-bg)' }}>M</div>
-          <span className="text-[18px] font-semibold tracking-tight" style={{ color: 'var(--sidebar-text)' }}>Moni</span>
+          <div className="flex flex-col">
+            <span className="text-[18px] font-semibold tracking-tight leading-none" style={{ color: 'var(--sidebar-text)' }}>Moni</span>
+            <span className="text-[10px] mt-1 font-medium" style={{ color: 'var(--sidebar-accent)' }}>v0.1</span>
+          </div>
         </div>
 
         {/* Mobile close */}
@@ -117,10 +121,10 @@ export default function Sidebar({ open, onClose }) {
           <div className="flex items-center gap-[10px]">
             <div className="w-8 h-8 rounded-full flex items-center justify-center text-[12px] font-semibold flex-shrink-0"
               style={{ background: 'rgba(247,225,192,0.2)', color: 'var(--sidebar-accent)' }}>
-              {userInitials}
+              {profile?.first_name ? profile.first_name.substring(0, 2).toUpperCase() : userInitials}
             </div>
             <div className="flex-1 min-w-0">
-              <div className="text-[13px] font-medium truncate" style={{ color: 'var(--sidebar-text)' }}>{user?.email?.split('@')[0] || 'User'}</div>
+              <div className="text-[13px] font-medium truncate" style={{ color: 'var(--sidebar-text)' }}>{profile?.first_name ? `${profile.first_name} ${profile.last_name || ''}`.trim() : user?.email?.split('@')[0] || 'User'}</div>
               <div className="text-[11px]" style={{ color: 'var(--sidebar-muted)', opacity: 0.6 }}>{t('free_plan')}</div>
             </div>
             {/* Theme toggle */}

@@ -71,53 +71,157 @@ export default function Settings() {
 
       const categoryTotals = transactions
         .filter(t => t.type === 'expense')
-        .reduce((acc, t) => { acc[t.category] = (acc[t.category] || 0) + Number(t.amount); return acc }, {})
-      const top5 = Object.entries(categoryTotals).sort((a, b) => b[1] - a[1]).slice(0, 5)
+        .reduce((acc, t) => { 
+          const name = t.category || 'other'
+          acc[name] = (acc[name] || 0) + Number(t.amount); 
+          return acc 
+        }, {})
+        
+      const sortedCats = Object.entries(categoryTotals).sort((a, b) => b[1] - a[1])
+      const top5 = sortedCats.slice(0, 5)
+
+      const tOrFallback = (key, fallback) => {
+        const translated = t(key);
+        return translated === key ? fallback : translated;
+      };
+
+      // Translations using t() with fallbacks
+      const rMth = tOrFallback('monthly_report', 'Monthly Report')
+      const rSum = tOrFallback('summary', 'Summary')
+      const rInc = tOrFallback('total_income', 'Total Income')
+      const rExp = tOrFallback('total_expenses', 'Total Expenses')
+      const rBal = tOrFallback('available_balance', 'Net Balance')
+      const rDebt = tOrFallback('total_debt', 'Active Debts')
+      const rTop = tOrFallback('top_expenses', 'Top Expenses')
+
+      // Helper to fetch chart img base64
+      const fetchChartBase64 = async (config) => {
+        try {
+           const url = `https://quickchart.io/chart?bkg=white&w=500&h=300&c=${encodeURIComponent(JSON.stringify(config))}`
+           const res = await fetch(url)
+           const blob = await res.blob()
+           return new Promise(resolve => {
+             const reader = new FileReader()
+             reader.onloadend = () => resolve(reader.result)
+             reader.readAsDataURL(blob)
+           })
+        } catch { return null }
+      }
+
+      // 1. Pie Chart Configuration (Expenses by Category)
+      const pieLabels = top5.map(c => {
+         const key = `cat_${c[0].toLowerCase().replace(' ', '_')}`;
+         const tr = t(key);
+         return tr === key ? c[0] : tr;
+      })
+      const pieData = top5.map(c => c[1])
+      const pieConfig = {
+        type: 'outlabeledPie',
+        data: {
+          labels: pieLabels.length ? pieLabels : ['No Data'],
+          datasets: [{ backgroundColor: ['#FF6384', '#36A2EB', '#FFCE56', '#4BC0C0', '#9966FF'], data: pieData.length ? pieData : [1] }]
+        },
+        options: { plugins: { legend: false } }
+      }
+
+      // 2. Bar Chart Configuration (Income vs Expenses)
+      const barConfig = {
+        type: 'bar',
+        data: {
+          labels: [rInc, rExp],
+          datasets: [{ 
+            label: 'Amount', 
+            backgroundColor: ['#34C759', '#FF3B30'], 
+            data: [income, expenses] 
+          }]
+        },
+        options: { plugins: { legend: false }, scales: { y: { beginAtZero: true } } }
+      }
+
+      // Fetch images
+      const pieBase64 = await fetchChartBase64(pieConfig)
+      const barBase64 = await fetchChartBase64(barConfig)
 
       const doc = new jsPDF()
-      doc.setFontSize(20)
-      doc.text('Moni - Monthly Report', 14, 20)
+      doc.setFontSize(22)
+      doc.setTextColor(40, 40, 40)
+      doc.text(`Moni - ${rMth}`, 14, 20)
+      
       doc.setFontSize(11)
       doc.setTextColor(100)
-      doc.text(`User: ${user.email}`, 14, 30)
-      doc.text(`Period: ${now.toLocaleString('default', { month: 'long', year: 'numeric' })}`, 14, 37)
-      doc.text(`Generated: ${now.toLocaleDateString()}`, 14, 44)
+      doc.text(`${tOrFallback('user', 'User')}: ${user.email}`, 14, 30)
+      doc.text(`${tOrFallback('period', 'Period')}: ${now.toLocaleString(t('language') === 'Language' ? 'en' : 'es', { month: 'long', year: 'numeric' })}`, 14, 37)
+      doc.text(`${tOrFallback('generated', 'Generated')}: ${now.toLocaleDateString()}`, 14, 44)
 
       doc.setFontSize(14)
       doc.setTextColor(0)
-      doc.text('Summary', 14, 58)
+      doc.text(rSum, 14, 58)
+      
       autoTable(doc, {
         startY: 63,
-        head: [['Metric', 'Amount']],
+        head: [[rSum, tOrFallback('amount', 'Amount')]],
         body: [
-          ['Total Income', formatCurrency(income)],
-          ['Total Expenses', formatCurrency(expenses)],
-          ['Net Balance', formatCurrency(netBalance)],
-          ['Active Debts', formatCurrency(debts.reduce((s, d) => s + Number(d.amount), 0))],
+          [rInc, formatCurrency(income)],
+          [rExp, formatCurrency(expenses)],
+          [rBal, formatCurrency(netBalance)],
+          [rDebt, formatCurrency(debts.reduce((s, d) => s + Number(d.amount), 0))],
         ],
         theme: 'grid',
-        headStyles: { fillColor: [68, 68, 68] },
+        headStyles: { fillColor: [52, 152, 219] },
       })
 
+      let cursorY = doc.lastAutoTable.finalY + 15
+
+      // Insert charts if fetched
+      if (pieBase64 && barBase64) {
+        doc.text(rTop + ' (Pie)', 14, cursorY)
+        doc.text(rInc + ' vs ' + rExp, 110, cursorY)
+        cursorY += 5
+        doc.addImage(pieBase64, 'PNG', 14, cursorY, 80, 48)
+        doc.addImage(barBase64, 'PNG', 110, cursorY, 80, 48)
+        cursorY += 60
+      }
+
       if (top5.length > 0) {
-        doc.text('Top Expense Categories', 14, doc.lastAutoTable.finalY + 15)
+        if (cursorY > 230) { doc.addPage(); cursorY = 20 }
+        doc.text(rTop, 14, cursorY)
         autoTable(doc, {
-          startY: doc.lastAutoTable.finalY + 20,
-          head: [['Category', 'Amount', '% of Expenses']],
-          body: top5.map(([cat, amt]) => [cat, formatCurrency(amt), expenses > 0 ? `${((amt / expenses) * 100).toFixed(1)}%` : '0%']),
+          startY: cursorY + 5,
+          head: [[rTop, tOrFallback('amount', 'Amount'), '%']],
+          body: top5.map(([cat, amt]) => {
+            const key = `cat_${cat.toLowerCase().replace(' ', '_')}`;
+            const tr = t(key);
+            const finalName = tr === key ? cat : tr;
+            return [finalName, formatCurrency(amt), expenses > 0 ? `${((amt / expenses) * 100).toFixed(1)}%` : '0%'];
+          }),
           theme: 'grid',
-          headStyles: { fillColor: [68, 68, 68] },
+          headStyles: { fillColor: [52, 152, 219] },
+          didParseCell: (data) => {
+            if (data.section === 'body' && data.column.index === 0) {
+               const colors = [
+                 [255, 99, 132], // #FF6384
+                 [54, 162, 235], // #36A2EB
+                 [255, 206, 86], // #FFCE56
+                 [75, 192, 192], // #4BC0C0
+                 [153, 102, 255] // #9966FF
+               ];
+               data.cell.styles.textColor = colors[data.row.index % colors.length];
+               data.cell.styles.fontStyle = 'bold';
+            }
+          }
         })
+        cursorY = doc.lastAutoTable.finalY + 15
       }
 
       if (debts.length > 0) {
-        doc.text('Active Debts', 14, doc.lastAutoTable.finalY + 15)
+        if (cursorY > 230) { doc.addPage(); cursorY = 20 }
+        doc.text(rDebt, 14, cursorY)
         autoTable(doc, {
-          startY: doc.lastAutoTable.finalY + 20,
-          head: [['Creditor', 'Amount', 'Due Date', 'Description']],
-          body: debts.map(d => [d.creditor, formatCurrency(d.amount), d.due_date || '-', d.description || '-']),
+          startY: cursorY + 5,
+          head: [[tOrFallback('creditor', 'Creditor'), tOrFallback('amount', 'Amount'), tOrFallback('due_date', 'Due Date')]],
+          body: debts.map(d => [d.creditor, formatCurrency(d.amount), d.due_date || '-']),
           theme: 'grid',
-          headStyles: { fillColor: [68, 68, 68] },
+          headStyles: { fillColor: [231, 76, 60] },
         })
       }
 
@@ -134,7 +238,10 @@ export default function Settings() {
 
   return (
     <div className="space-y-6 max-w-2xl">
-      <h1 className="text-2xl font-bold text-[var(--text-primary)]">Settings</h1>
+      <div>
+        <span className="text-[11px] text-[var(--text-secondary)] uppercase tracking-[1.5px]">{t('preferences')}</span>
+        <h1 className="page-heading">{t('settings')}</h1>
+      </div>
 
       {alert && <Alert type={alert.type} message={alert.message} onClose={() => setAlert(null)} />}
 

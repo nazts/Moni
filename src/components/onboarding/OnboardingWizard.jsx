@@ -39,7 +39,7 @@ export default function OnboardingWizard() {
     lastName: '',
     country: 'República Dominicana',
     
-    incomeType: 'fixed', // 'fixed' | 'variable'
+    incomeType: 'variable', // 'fixed' | 'variable'
     incomeAmount: '',
     paymentFrequency: 'quincenal', // 'semanal', 'quincenal', 'mensual'
     payDays: '15 y 30',
@@ -202,36 +202,14 @@ export default function OnboardingWizard() {
 
             {step === 2 && (
               <StepWrapper key="step2" title="Tus Ingresos 💰" desc="Para ayudarte a presupuestar, ¿cómo es tu situación de ingresos?">
-                <div className="grid grid-cols-2 gap-3 mb-2">
-                  <button onClick={() => setForm({...form, incomeType: 'fixed'})} className={`p-4 rounded-[14px] border transition-all text-left ${form.incomeType === 'fixed' ? 'border-green-500 bg-green-500/10' : 'border-[rgba(255,255,255,0.1)] hover:bg-[rgba(255,255,255,0.05)]'}`}>
-                    <div className={`mb-2 ${form.incomeType === 'fixed' ? 'text-green-500' : 'text-gray-400'}`}><Calendar size={20}/></div>
-                    <div className={`text-sm font-semibold ${form.incomeType === 'fixed' ? 'text-green-400' : 'text-gray-300'}`}>Sueldo Fijo</div>
-                  </button>
+                <div className="grid grid-cols-1 gap-3 mb-2">
                   <button onClick={() => setForm({...form, incomeType: 'variable'})} className={`p-4 rounded-[14px] border transition-all text-left ${form.incomeType === 'variable' ? 'border-orange-500 bg-orange-500/10' : 'border-[rgba(255,255,255,0.1)] hover:bg-[rgba(255,255,255,0.05)]'}`}>
                     <div className={`mb-2 ${form.incomeType === 'variable' ? 'text-orange-500' : 'text-gray-400'}`}><DollarSign size={20}/></div>
                     <div className={`text-sm font-semibold ${form.incomeType === 'variable' ? 'text-orange-400' : 'text-gray-300'}`}>Ingresos Variables</div>
                   </button>
                 </div>
 
-                {form.incomeType === 'fixed' && (
-                  <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} className="space-y-4">
-                    <Input label="¿Cuánto ganas netos? (con descuento de seguro ya aplicado)" type="number" placeholder="0.00" value={form.incomeAmount} onChange={e => setForm({...form, incomeAmount: e.target.value})} />
-                    
-                    <div>
-                      <label className="text-sm text-[var(--text-secondary)] mb-1.5 block">Frecuencia de Pago</label>
-                      <select className="w-full bg-[rgba(255,255,255,0.05)] border border-[rgba(255,255,255,0.12)] rounded-[10px] px-3 py-3 text-white outline-none" value={form.paymentFrequency} onChange={e => setForm({...form, paymentFrequency: e.target.value})}>
-                        <option value="semanal" className="bg-[#161922]">Semanal</option>
-                        <option value="quincenal" className="bg-[#161922]">Quincenal</option>
-                        <option value="mensual" className="bg-[#161922]">Mensual</option>
-                      </select>
-                    </div>
-
-                    <Input label="¿Qué días exactos caen tus pagos? (Ej. 15 y 30)" placeholder="Días de pago" value={form.payDays} onChange={e => setForm({...form, payDays: e.target.value})} />
-                  </motion.div>
-                )}
-                {form.incomeType === 'variable' && (
-                  <p className="text-sm text-gray-400 bg-gray-800/50 p-4 rounded-lg">Como tienes ingresos variables, registraremos tus ganancias a medida que las vayas obteniendo en el mes.</p>
-                )}
+                <p className="text-sm text-gray-400 bg-gray-800/50 p-4 rounded-lg">Como tienes ingresos variables, registraremos tus ganancias a medida que las vayas obteniendo en el mes.</p>
               </StepWrapper>
             )}
 

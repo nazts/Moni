@@ -11,45 +11,47 @@
 ──────────────────────────────────────────────────────────── */
 
 :root {
-  /* ── MODO CLARO (paleta directa) ─────────────────────── */
-  --bg:            #F7E1C0;   /* Givry   — fondo cálido */
-  --surface:       #FFFFFF;   /* Blanco  — tarjetas / paneles */
-  --surface2:      #FFEBEB;   /* Rosa Claro — superficie secundaria */
-  --text-primary:  #000000;   /* Negro   — texto principal */
-  --text-secondary:#6B5A4E;   /* Tierra cálido muted */
-  --border:        rgba(0,0,0,0.10);
-  --accent:        #000000;   /* Negro  — acento fuerte sobre fondo claro */
-  --accent-hover:  #222222;
-  --sidebar-bg:    #000000;   /* Sidebar sempre oscuro */
-  --sidebar-text:  #FFFFFF;
-  --sidebar-muted: #D9D2C4;   /* Sisal */
-  --sidebar-accent:#F7E1C0;   /* Givry sobre fondo negro */
-  --sidebar-border:rgba(217,210,196,0.12);
-  --green:  #2D8A50;
-  --red:    #C0392B;
-  --blue:   #3A6FA8;
-  --pink:   #FFEBEB;
+  /* ── MODO CLARO (Image Palette: Minimalist B&W) ─────────────────────── */
+  --bg:            #F4F5F8;   /* Light gray-blue background */
+  --surface:       #FFFFFF;   /* Pure white cards */
+  --surface2:      #F0F1F4;   /* Secondary backgrounds */
+  --text-primary:  #1A1A1C;   /* Deep charcoal */
+  --text-secondary:#8E8E93;   /* Mid-grey text */
+  --border:        rgba(0,0,0,0.05); /* Very subtle borders */
+  --accent:        #1A1A1C;   /* Solid black accents */
+  --accent-fg:     #FFFFFF;   /* Foreground contrasting accent */
+  --accent-hover:  #333336;   /* Dark grey hover */
+  --sidebar-bg:    #FFFFFF;   /* Sidebar matches cards */
+  --sidebar-text:  #1A1A1C;
+  --sidebar-muted: #8E8E93;
+  --sidebar-accent:#1A1A1C;   /* Black active accents */
+  --sidebar-border:rgba(0,0,0,0.05);
+  --green:  #34C759;
+  --red:    #FF3B30;
+  --blue:   #007AFF;
+  --pink:   #F0F1F4;
 }
 
 .dark {
-  /* ── MODO OSCURO (paleta inversa) ────────────────────── */
-  --bg:            #000000;   /* Negro   — fondo oscuro total */
-  --surface:       #0E0C09;   /* casi-negro con tinte cálido */
-  --surface2:      rgba(217,210,196,0.06); /* Sisal muy sutil */
-  --text-primary:  #FFFFFF;   /* Blanco  — texto principal */
-  --text-secondary:#D9D2C4;   /* Sisal   — texto muted */
-  --border:        rgba(217,210,196,0.12);
-  --accent:        #F7E1C0;   /* Givry  — acento cálido sobre negro */
-  --accent-hover:  #E8CEAA;
-  --sidebar-bg:    #000000;
+  /* ── MODO OSCURO (Minimalist Inverse) ────────────────────── */
+  --bg:            #121214;   /* Deep black-grey */
+  --surface:       #1C1C1E;   /* Elevated dark grey */
+  --surface2:      #2C2C2E;   /* Lighter dark grey */
+  --text-primary:  #FFFFFF;   /* Pure white text */
+  --text-secondary:#8E8E93;   /* Muted grey */
+  --border:        rgba(255,255,255,0.08);
+  --accent:        #FFFFFF;   /* White accents on dark mode */
+  --accent-fg:     #1A1A1C;   /* Black text inside white button */
+  --accent-hover:  #E5E5EA;   
+  --sidebar-bg:    #1C1C1E;
   --sidebar-text:  #FFFFFF;
-  --sidebar-muted: #D9D2C4;   /* Sisal */
-  --sidebar-accent:#F7E1C0;   /* Givry */
-  --sidebar-border:rgba(217,210,196,0.10);
-  --green:  #34c759;
-  --red:    #ff453a;
-  --blue:   #6495ed;
-  --pink:   rgba(255,235,235,0.15);
+  --sidebar-muted: #8E8E93;
+  --sidebar-accent:#FFFFFF;
+  --sidebar-border:rgba(255,255,255,0.08);
+  --green:  #32D74B;
+  --red:    #FF453A;
+  --blue:   #0A84FF;
+  --pink:   #2C2C2E;
 }
 
 /* ─── BASE ─────────────────────────────────────────────── */
@@ -61,10 +63,39 @@
 body {
   background-color: var(--bg);
   color: var(--text-primary);
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family: 'Inter', system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+/* ─── TIPOGRAFÍA DE ENCABEZADOS ─────────────────────────── */
+.page-heading {
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: 1.75rem;       /* 28px */
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  color: var(--text-primary);
+}
+
+.page-heading span {
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 0.825rem;
+  font-weight: 400;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  display: block;
+  margin-bottom: 4px;
+}
+
+.section-heading {
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  letter-spacing: -0.01em;
 }
 
 /* Transiciones suaves en todos los elementos temáticos */

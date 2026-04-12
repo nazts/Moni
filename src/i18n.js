@@ -15,6 +15,11 @@ const resources = {
       "language": "Language",
       "currency": "Currency",
       "free_plan": "Free plan",
+      "monthly_report": "Monthly Report",
+      "summary": "Summary",
+      "total_income": "Total Income",
+      "total_expenses": "Total Expenses",
+      "top_expenses": "Top Expenses",
 
       // Auth
       "welcome": "Welcome to Moni",
@@ -188,6 +193,11 @@ const resources = {
       "language": "Idioma",
       "currency": "Moneda",
       "free_plan": "Plan gratuito",
+      "monthly_report": "Reporte Mensual",
+      "summary": "Resumen",
+      "total_income": "Ingresos Totales",
+      "total_expenses": "Gastos Totales",
+      "top_expenses": "Principales Gastos",
 
       // Auth
       "welcome": "Bienvenido a Moni",

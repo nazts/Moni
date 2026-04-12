@@ -15,7 +15,7 @@ const COLORS = ['#6366f1', '#8b5cf6', '#ec4899', '#f43f5e', '#f97316', '#eab308'
 
 export default function Charts() {
   const { user } = useAuth()
-  const { formatCurrency } = useSettings()
+  const { convertFromUSD, currency, language } = useSettings()
   const { t } = useTranslation()
   const [transactions, setTransactions] = useState([])
   const [loading, setLoading] = useState(true)
@@ -30,10 +30,14 @@ export default function Charts() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { if (user) fetchData() }, [user])
 
+  const formatLocal = (val) => new Intl.NumberFormat(language === 'es' ? 'es-419' : 'en-US', {
+    style: 'currency', currency, minimumFractionDigits: 0, maximumFractionDigits: 0
+  }).format(val)
+
   const expensesByCategory = transactions
     .filter(t => t.type === 'expense')
     .reduce((acc, t) => {
-      acc[t.category] = (acc[t.category] || 0) + Number(t.amount)
+      acc[t.category] = (acc[t.category] || 0) + convertFromUSD(Number(t.amount))
       return acc
     }, {})
   const pieData = Object.entries(expensesByCategory).map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value)
@@ -49,15 +53,15 @@ export default function Charts() {
     })
     return {
       name: d.toLocaleString('default', { month: 'short', year: '2-digit' }),
-      income: monthTx.filter(t => t.type === 'income').reduce((s, t) => s + Number(t.amount), 0),
-      expenses: monthTx.filter(t => t.type === 'expense').reduce((s, t) => s + Number(t.amount), 0),
+      income: monthTx.filter(t => t.type === 'income').reduce((s, t) => s + convertFromUSD(Number(t.amount)), 0),
+      expenses: monthTx.filter(t => t.type === 'expense').reduce((s, t) => s + convertFromUSD(Number(t.amount)), 0),
     }
   })
 
   const sortedTx = [...transactions].sort((a, b) => new Date(a.date) - new Date(b.date))
   let balance = 0
   const balanceTrend = sortedTx.map(t => {
-    balance += t.type === 'income' ? Number(t.amount) : -Number(t.amount)
+    balance += t.type === 'income' ? convertFromUSD(Number(t.amount)) : -convertFromUSD(Number(t.amount))
     return { date: new Date(t.date).toLocaleDateString(), balance }
   })
 
@@ -67,7 +71,10 @@ export default function Charts() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold text-[var(--text-primary)]">Charts &amp; Analytics</h1>
+      <div>
+        <span className="text-[11px] text-[var(--text-secondary)] uppercase tracking-[1.5px]">{t('analytics')}</span>
+        <h1 className="page-heading">{t('charts')}</h1>
+      </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Card>
@@ -80,7 +87,7 @@ export default function Charts() {
                 <Pie data={pieData} cx="50%" cy="50%" innerRadius={60} outerRadius={100} paddingAngle={3} dataKey="value">
                   {pieData.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
                 </Pie>
-                <Tooltip formatter={(v) => formatCurrency(v)} contentStyle={tooltipStyle} />
+                <Tooltip formatter={(v) => formatLocal(v)} contentStyle={tooltipStyle} />
                 <Legend formatter={(value) => <span style={{ color: 'var(--text-secondary)', fontSize: '12px' }}>{value}</span>} />
               </PieChart>
             </ResponsiveContainer>
@@ -93,8 +100,8 @@ export default function Charts() {
             <BarChart data={monthlyData} barGap={4}>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
               <XAxis dataKey="name" tick={{ fill: 'var(--text-secondary)', fontSize: 11 }} axisLine={false} tickLine={false} />
-              <YAxis tick={{ fill: 'var(--text-secondary)', fontSize: 11 }} axisLine={false} tickLine={false} tickFormatter={v => `$${v}`} />
-              <Tooltip formatter={(v) => formatCurrency(v)} contentStyle={tooltipStyle} />
+              <YAxis width={85} tick={{ fill: 'var(--text-secondary)', fontSize: 11 }} axisLine={false} tickLine={false} tickFormatter={formatLocal} />
+              <Tooltip formatter={(v) => formatLocal(v)} contentStyle={tooltipStyle} />
               <Legend formatter={(value) => <span style={{ color: 'var(--text-secondary)', fontSize: '12px' }}>{value}</span>} />
               <Bar dataKey="income" fill="#4ade80" radius={[4, 4, 0, 0]} name="Income" />
               <Bar dataKey="expenses" fill="#f87171" radius={[4, 4, 0, 0]} name="Expenses" />
@@ -112,8 +119,8 @@ export default function Charts() {
             <LineChart data={balanceTrend}>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
               <XAxis dataKey="date" tick={{ fill: 'var(--text-secondary)', fontSize: 11 }} axisLine={false} tickLine={false} />
-              <YAxis tick={{ fill: 'var(--text-secondary)', fontSize: 11 }} axisLine={false} tickLine={false} tickFormatter={v => `$${v}`} />
-              <Tooltip formatter={(v) => formatCurrency(v)} contentStyle={tooltipStyle} />
+              <YAxis width={85} tick={{ fill: 'var(--text-secondary)', fontSize: 11 }} axisLine={false} tickLine={false} tickFormatter={formatLocal} />
+              <Tooltip formatter={(v) => formatLocal(v)} contentStyle={tooltipStyle} />
               <Line type="monotone" dataKey="balance" stroke="#6366f1" strokeWidth={2} dot={false} name="Balance" />
             </LineChart>
           </ResponsiveContainer>

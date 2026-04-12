@@ -1,10 +1,10 @@
 export default function Button({ children, variant = 'primary', size = 'md', className = '', disabled, loading, ...props }) {
   const base = 'inline-flex items-center justify-center font-medium rounded-[10px] transition-all duration-150 focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed'
   const variants = {
-    primary: 'bg-[var(--accent)] hover:opacity-90 text-[#1a0a00] font-semibold',
-    secondary: 'border border-[rgba(255,255,255,0.12)] text-[var(--text-primary)] hover:bg-[rgba(255,255,255,0.08)]',
+    primary: 'bg-[var(--accent)] hover:opacity-90 text-[var(--accent-fg)] font-semibold',
+    secondary: 'border border-[var(--border)] text-[var(--text-primary)] hover:bg-[var(--surface2)]',
     danger: 'bg-[var(--red)] hover:opacity-90 text-white font-semibold',
-    ghost: 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[rgba(255,255,255,0.06)]',
+    ghost: 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface2)]',
   }
   const sizes = {
     sm: 'px-3 py-1.5 text-[13px]',
