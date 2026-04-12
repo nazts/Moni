@@ -150,7 +150,7 @@ export default function Transactions() {
   const totalFiltered = filtered.reduce((s, t) => s + (t.type === 'income' ? 1 : -1) * Number(t.amount), 0)
 
   return (
-    <div className="space-y-4 p-6">
+    <div className="space-y-6 px-3 py-4 sm:p-6 pb-28">
       <div className="flex flex-col sm:flex-row items-start sm:items-end justify-between gap-4">
         <div>
           <span className="text-[11px] text-[var(--text-secondary)] uppercase tracking-[1.5px]">{t('finance')}</span>

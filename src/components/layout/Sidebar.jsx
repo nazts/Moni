@@ -52,13 +52,15 @@ export default function Sidebar({ open, onClose }) {
       <aside className={`fixed top-0 left-0 h-full w-[220px] z-40 transform transition-transform duration-200 lg:static lg:transform-none lg:translate-x-0 flex flex-col ${open ? 'translate-x-0' : '-translate-x-full'}`}
         style={{ background: 'var(--sidebar-bg)', borderRight: '1px solid var(--sidebar-border)' }}>
         
-        {/* Logo */}
-        <div className="flex items-center gap-[10px] px-5 pt-6 pb-7">
-          <div className="w-8 h-8 rounded-lg flex items-center justify-center font-bold text-[16px]"
-            style={{ background: 'var(--sidebar-accent)', color: 'var(--sidebar-bg)' }}>M</div>
-          <div className="flex flex-col">
-            <span className="text-[18px] font-semibold tracking-tight leading-none" style={{ color: 'var(--sidebar-text)' }}>Moni</span>
-            <span className="text-[10px] mt-1 font-medium" style={{ color: 'var(--sidebar-accent)' }}>v0.1</span>
+        {/* Premium Header Card */}
+        <div className="px-3 pt-6 pb-4">
+          <div className="p-3 bg-[rgba(247,225,192,0.05)] rounded-2xl border border-[rgba(247,225,192,0.05)] flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl flex items-center justify-center font-bold text-[18px] shadow-lg"
+              style={{ background: 'var(--sidebar-accent)', color: 'var(--sidebar-bg)' }}>M</div>
+            <div className="flex flex-col">
+              <span className="text-[18px] font-bold tracking-tight leading-none" style={{ color: 'var(--sidebar-text)' }}>Moni</span>
+              <span className="text-[10px] mt-1.5 font-bold uppercase tracking-widest opacity-60" style={{ color: 'var(--sidebar-accent)' }}>v0.2</span>
+            </div>
           </div>
         </div>
 
@@ -116,35 +118,50 @@ export default function Sidebar({ open, onClose }) {
           </div>
         </div>
 
-        {/* User profile */}
-        <div className="px-4 py-3" style={{ borderTop: '1px solid var(--sidebar-border)' }}>
-          <div className="flex items-center gap-[10px]">
-            <div className="w-8 h-8 rounded-full flex items-center justify-center text-[12px] font-semibold flex-shrink-0"
-              style={{ background: 'rgba(247,225,192,0.2)', color: 'var(--sidebar-accent)' }}>
-              {profile?.first_name ? profile.first_name.substring(0, 2).toUpperCase() : userInitials}
+        {/* Enhanced User Profile */}
+        <div className="px-3 py-4" style={{ borderTop: '1px solid var(--sidebar-border)' }}>
+          <div className="p-3 bg-[rgba(247,225,192,0.05)] rounded-2xl border border-[rgba(247,225,192,0.05)]">
+            <div className="flex items-center gap-3 mb-3">
+              <div className="w-10 h-10 rounded-xl flex items-center justify-center text-[14px] font-bold flex-shrink-0 shadow-lg"
+                style={{ background: 'var(--sidebar-accent)', color: 'var(--sidebar-bg)' }}>
+                {profile?.first_name ? profile.first_name.substring(0, 1).toUpperCase() : userInitials[0]}
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="text-[13.5px] font-bold truncate" style={{ color: 'var(--sidebar-text)' }}>
+                  {(() => {
+                    const full = profile?.first_name ? `${profile.first_name} ${profile.last_name || ''}`.trim() : user?.email?.split('@')[0] || 'User';
+                    return full.length > 20 ? full.substring(0, Math.ceil(full.length / 2)) + '...' : full;
+                  })()}
+                </div>
+                <div className="text-[10px] uppercase tracking-wider font-semibold opacity-50" style={{ color: 'var(--sidebar-muted)' }}>
+                  {t('free_plan') || 'Plan Gratuito'}
+                </div>
+              </div>
             </div>
-            <div className="flex-1 min-w-0">
-              <div className="text-[13px] font-medium truncate" style={{ color: 'var(--sidebar-text)' }}>{profile?.first_name ? `${profile.first_name} ${profile.last_name || ''}`.trim() : user?.email?.split('@')[0] || 'User'}</div>
-              <div className="text-[11px]" style={{ color: 'var(--sidebar-muted)', opacity: 0.6 }}>{t('free_plan')}</div>
+            
+            <div className="flex items-center gap-2">
+              <button
+                onClick={toggleTheme}
+                className="flex-1 h-9 rounded-xl flex items-center justify-center gap-2 transition-all hover:scale-[1.02] active:scale-[0.98]"
+                style={{ background: 'var(--sidebar-bg)', color: 'var(--sidebar-text)', border: '1px solid var(--sidebar-border)' }}
+              >
+                {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
+                <span className="text-[11px] font-medium">{t('theme') || 'Tema'}</span>
+              </button>
+              <button
+                onClick={onClose} // Reached via more menu usually
+                className="lg:hidden w-9 h-9 rounded-xl flex items-center justify-center transition-all bg-[var(--sidebar-bg)] border border-[var(--sidebar-border)] text-[var(--sidebar-muted)]"
+              >
+                <X size={15} />
+              </button>
+              <button
+                onClick={signOut}
+                className="w-9 h-9 rounded-xl flex items-center justify-center transition-all hover:bg-red-500/10 hover:text-red-500 hover:scale-[1.02] active:scale-[0.98]"
+                style={{ background: 'var(--sidebar-bg)', color: 'var(--sidebar-muted)', border: '1px solid var(--sidebar-border)' }}
+              >
+                <LogOut size={15} />
+              </button>
             </div>
-            {/* Theme toggle */}
-            <button
-              onClick={toggleTheme}
-              title={t('theme')}
-              className="w-7 h-7 rounded-lg flex items-center justify-center transition-colors flex-shrink-0"
-              style={{ background: 'rgba(247,225,192,0.08)', color: 'var(--sidebar-muted)' }}
-            >
-              {theme === 'dark' ? <Sun size={13} /> : <Moon size={13} />}
-            </button>
-            {/* Logout */}
-            <button
-              onClick={signOut}
-              title={t('logout')}
-              className="w-7 h-7 rounded-lg flex items-center justify-center transition-colors flex-shrink-0"
-              style={{ background: 'rgba(247,225,192,0.08)', color: 'var(--sidebar-muted)' }}
-            >
-              <LogOut size={13} />
-            </button>
           </div>
         </div>
       </aside>

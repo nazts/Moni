@@ -70,7 +70,7 @@ export default function Charts() {
   if (loading) return <div className="flex items-center justify-center h-64"><LoadingSpinner size="lg" /></div>
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 px-3 py-4 sm:p-6 pb-28">
       <div>
         <span className="text-[11px] text-[var(--text-secondary)] uppercase tracking-[1.5px]">{t('analytics')}</span>
         <h1 className="page-heading">{t('charts')}</h1>

@@ -242,9 +242,9 @@ export default function Dashboard() {
   const currentConfig = showModal ? modalConfigs[showModal] : null
 
   return (
-    <div className="flex flex-col h-full">
+    <div className="flex flex-col min-h-full">
       {/* Header */}
-      <div className="px-7 pt-6">
+      <div className="px-3 pt-6 sm:px-7">
         <span className="text-[11px] text-[var(--text-secondary)] uppercase tracking-[1.5px]">{t('quick_actions')}</span>
         <h1 className="page-heading mt-1">
           {greetingText}, {userName}
@@ -252,10 +252,10 @@ export default function Dashboard() {
         <p className="text-[13px] text-[var(--text-secondary)] mt-1 capitalize">{dateStr}</p>
       </div>
 
-      {alert && <div className="px-7 mt-4"><Alert type={alert.type} message={alert.message} onClose={() => setAlert(null)} /></div>}
+      {alert && <div className="px-3 mt-4 sm:px-7"><Alert type={alert.type} message={alert.message} onClose={() => setAlert(null)} /></div>}
 
       {/* Quick Actions */}
-      <div className="px-7 mt-6">
+      <div className="px-3 mt-6 sm:px-7">
         <div className="text-[11px] text-[var(--text-secondary)] uppercase tracking-[1.2px] mb-3.5">{t('quick_actions')}</div>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
           {[
@@ -267,7 +267,7 @@ export default function Dashboard() {
             <button
               key={qa.type}
               onClick={() => { setShowModal(qa.type); setForm({ date: new Date().toISOString().split('T')[0] }); setSelectedCat('') }}
-              className="bg-[var(--surface)] border rounded-[14px] p-4 text-left transition-all duration-200 hover:-translate-y-1 hover:shadow-lg flex flex-col gap-3 group"
+              className="bg-[var(--surface)] border rounded-[14px] p-3.5 sm:p-4 text-left transition-all duration-200 hover:-translate-y-1 hover:shadow-lg flex flex-col gap-2.5 sm:gap-3 group min-h-[110px]"
               style={{ borderColor: `${qa.color}40` }}
             >
               <div
@@ -276,9 +276,9 @@ export default function Dashboard() {
               >
                 {qa.icon}
               </div>
-              <div>
-                <div className="text-[13px] font-semibold" style={{ color: qa.color }}>{qa.label}</div>
-                <div className="text-[11px] text-[var(--text-secondary)] leading-relaxed mt-0.5">{qa.desc}</div>
+              <div className="overflow-hidden">
+                <div className="text-[12px] sm:text-[13px] font-semibold truncate" style={{ color: qa.color }}>{qa.label}</div>
+                <div className="text-[10px] sm:text-[11px] text-[var(--text-secondary)] leading-tight mt-0.5 line-clamp-2">{qa.desc}</div>
               </div>
             </button>
           ))}
@@ -286,26 +286,25 @@ export default function Dashboard() {
       </div>
 
       {/* Balance Strip */}
-      <div className="mx-7 mt-5 bg-[var(--surface2)] border border-[var(--border)] rounded-[14px] px-5 py-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+      <div className="mx-3 mt-5 sm:mx-7 bg-[var(--surface2)] border border-[var(--border)] rounded-[14px] px-4 py-4 sm:px-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
           <div className="text-[11px] text-[var(--text-secondary)] uppercase tracking-[1px] mb-1">{t('available_balance')}</div>
           <div className={`text-[24px] font-bold tracking-tight ${balance >= 0 ? 'text-[var(--accent)]' : 'text-[var(--red)]'}`}>
             {formatCurrency(balance)}
           </div>
         </div>
-        <div className="flex items-center gap-5">
-          <div className="w-px h-8 bg-[var(--border)] hidden sm:block" />
-          <div className="text-right">
-            <div className="text-[10px] text-[var(--text-secondary)] mb-0.5">{t('monthly_income')} · {now.toLocaleString(t('language') === 'Language' ? 'en' : 'es', { month: 'short' })}</div>
+        <div className="grid grid-cols-2 sm:flex sm:items-center gap-x-4 gap-y-3 sm:gap-5 w-full sm:w-auto">
+          <div className="text-left sm:text-right">
+            <div className="text-[10px] text-[var(--text-secondary)] mb-0.5">{t('monthly_income')}</div>
             <div className="text-[14px] font-semibold text-[var(--green)]">+{formatCurrency(monthlyIncome)}</div>
           </div>
-          <div className="w-px h-8 bg-[var(--border)]" />
-          <div className="text-right">
-            <div className="text-[10px] text-[var(--text-secondary)] mb-0.5">{t('monthly_expenses')} · {now.toLocaleString(t('language') === 'Language' ? 'en' : 'es', { month: 'short' })}</div>
+          <div className="w-px h-8 bg-[var(--border)] hidden sm:block" />
+          <div className="text-left sm:text-right">
+            <div className="text-[10px] text-[var(--text-secondary)] mb-0.5">{t('monthly_expenses')}</div>
             <div className="text-[14px] font-semibold text-[var(--red)]">-{formatCurrency(monthlyExpenses)}</div>
           </div>
-          <div className="w-px h-8 bg-[var(--border)]" />
-          <div className="text-right">
+          <div className="w-px h-8 bg-[var(--border)] hidden sm:block col-span-2 sm:col-span-1" />
+          <div className="text-left sm:text-right col-span-2 sm:col-span-1 border-t border-[var(--border)] pt-2 sm:border-0 sm:pt-0">
             <div className="text-[10px] text-[var(--text-secondary)] mb-0.5">{t('total_debt')}</div>
             <div className="text-[14px] font-semibold text-[var(--blue)]">{formatCurrency(totalDebt)}</div>
           </div>
@@ -315,7 +314,7 @@ export default function Dashboard() {
 
 
       {/* Recent Activity */}
-      <div className="px-7 mt-5 flex-1 pb-6">
+      <div className="px-3 mt-5 flex-1 pb-28 sm:px-7">
         <div className="flex items-center justify-between mb-3.5">
           <div className="text-[11px] text-[var(--text-secondary)] uppercase tracking-[1.2px]">{t('recent_activity')}</div>
           <Link to="/transactions" className="text-[12px] text-[var(--accent)] hover:underline">{t('view_all')}</Link>
@@ -326,7 +325,7 @@ export default function Dashboard() {
           </div>
         ) : (
           <div className="flex flex-col gap-2">
-            {transactions.slice(0, 5).map(tx => (
+            {transactions.slice(0, 15).map(tx => (
               <div key={tx.id} className="flex items-center gap-3 px-3.5 py-3 bg-[var(--surface)] border border-[var(--border)] rounded-[12px] hover:border-[var(--accent)] transition-colors cursor-pointer">
                 <div 
                   className="w-9 h-9 rounded-[10px] flex items-center justify-center flex-shrink-0"

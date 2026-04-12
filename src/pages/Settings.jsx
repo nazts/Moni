@@ -7,13 +7,14 @@ import { useTranslation } from 'react-i18next'
 import Card from '../components/ui/Card'
 import Button from '../components/ui/Button'
 import Alert from '../components/ui/Alert'
-import LoadingSpinner from '../components/ui/LoadingSpinner'
+import { User, Lock, Palette, LogOut, ChevronRight, Mail, ShieldCheck } from 'lucide-react'
 import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
+import Input from '../components/ui/Input'
 
 export default function Settings() {
-  const { user, signOut } = useAuth()
-  const { formatCurrency } = useSettings()
+  const { user, profile, signOut, updateProfile, updatePassword } = useAuth()
+  const { formatCurrency, currency } = useSettings()
   const { t } = useTranslation()
   const { theme, toggleTheme } = useTheme()
   const [rule, setRule] = useState({ necessities_pct: 50, wants_pct: 30, savings_pct: 20 })
@@ -22,6 +23,29 @@ export default function Settings() {
   const [exporting, setExporting] = useState(false)
   const [alert, setAlert] = useState(null)
   const [ruleError, setRuleError] = useState('')
+
+  // Profile Form
+  const [profileForm, setProfileForm] = useState({
+    firstName: profile?.first_name || '',
+    lastName: profile?.last_name || ''
+  })
+  const [updatingProfile, setUpdatingProfile] = useState(false)
+
+  // Password Form
+  const [passwordForm, setPasswordForm] = useState({
+    newPassword: '',
+    confirmPassword: ''
+  })
+  const [updatingPassword, setUpdatingPassword] = useState(false)
+
+  useEffect(() => {
+    if (profile) {
+      setProfileForm({
+        firstName: profile.first_name || '',
+        lastName: profile.last_name || ''
+      })
+    }
+  }, [profile])
 
   async function fetchRule() {
     const { data } = await supabase.from('savings_rule').select('*').eq('user_id', user.id).single()
@@ -33,6 +57,35 @@ export default function Settings() {
   useEffect(() => { if (user) fetchRule() }, [user])
 
   const total = rule.necessities_pct + rule.wants_pct + rule.savings_pct
+
+  const handleUpdateProfile = async (e) => {
+    e.preventDefault()
+    setUpdatingProfile(true)
+    const { error } = await updateProfile({
+      first_name: profileForm.firstName,
+      last_name: profileForm.lastName,
+      updated_at: new Date().toISOString()
+    })
+    if (error) setAlert({ type: 'error', message: error.message })
+    else setAlert({ type: 'success', message: t('profile_updated') || 'Perfil actualizado correctamente.' })
+    setUpdatingProfile(false)
+  }
+
+  const handleUpdatePassword = async (e) => {
+    e.preventDefault()
+    if (passwordForm.newPassword !== passwordForm.confirmPassword) {
+      setAlert({ type: 'error', message: t('passwords_dont_match') || 'Las contraseñas no coinciden.' })
+      return
+    }
+    setUpdatingPassword(true)
+    const { error } = await updatePassword(passwordForm.newPassword)
+    if (error) setAlert({ type: 'error', message: error.message })
+    else {
+      setAlert({ type: 'success', message: t('password_updated') || 'Contraseña actualizada correctamente.' })
+      setPasswordForm({ newPassword: '', confirmPassword: '' })
+    }
+    setUpdatingPassword(false)
+  }
 
   const handleSaveRule = async () => {
     if (total !== 100) { setRuleError('Percentages must sum to 100%'); return }
@@ -237,7 +290,7 @@ export default function Settings() {
   if (loading) return <LoadingSpinner />
 
   return (
-    <div className="space-y-6 max-w-2xl">
+    <div className="space-y-6 max-w-2xl px-3 py-4 sm:p-6 pb-28">
       <div>
         <span className="text-[11px] text-[var(--text-secondary)] uppercase tracking-[1.5px]">{t('preferences')}</span>
         <h1 className="page-heading">{t('settings')}</h1>
@@ -245,67 +298,192 @@ export default function Settings() {
 
       {alert && <Alert type={alert.type} message={alert.message} onClose={() => setAlert(null)} />}
 
-      <Card>
-        <h2 className="text-base font-semibold text-[var(--text-primary)] mb-1">Account</h2>
-        <p className="text-sm text-[var(--text-secondary)] mb-4">{user?.email}</p>
-        <div className="flex items-center justify-between py-3 border-t border-[var(--border)]">
-          <div>
-            <p className="text-sm font-medium text-[var(--text-primary)]">Theme</p>
-            <p className="text-xs text-[var(--text-secondary)]">Currently: {theme}</p>
+      {/* Personal Info */}
+      <Card className="overflow-hidden">
+        <div className="flex items-center gap-2.5 mb-5">
+          <div className="w-8 h-8 rounded-lg bg-[var(--accent)] flex items-center justify-center text-white">
+            <User size={18} />
           </div>
-          <Button variant="secondary" size="sm" onClick={toggleTheme}>
-            Switch to {theme === 'dark' ? 'Light' : 'Dark'}
-          </Button>
+          <h2 className="text-[16px] font-semibold text-[var(--text-primary)]">{t('personal_info') || 'Información Personal'}</h2>
         </div>
-        <div className="flex items-center justify-between py-3 border-t border-[var(--border)]">
-          <p className="text-sm font-medium text-[var(--text-primary)]">Sign Out</p>
-          <Button variant="danger" size="sm" onClick={signOut}>Sign Out</Button>
+        
+        <form onSubmit={handleUpdateProfile} className="space-y-4">
+          <div className="flex items-center gap-3 p-3 bg-[var(--surface2)] rounded-xl border border-[var(--border)] mb-2">
+            <div className="w-10 h-10 rounded-full bg-[var(--accent)] flex items-center justify-center text-white font-bold text-lg">
+              {profile?.first_name?.[0] || user?.email?.[0]?.toUpperCase()}
+            </div>
+            <div>
+              <p className="text-[14px] font-semibold text-[var(--text-primary)]">{profile?.first_name} {profile?.last_name}</p>
+              <div className="flex items-center gap-1.5 text-[12px] text-[var(--text-secondary)]">
+                <Mail size={12} /> {user?.email}
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <Input 
+              label={t('first_name') || 'Nombre'} 
+              value={profileForm.firstName} 
+              onChange={e => setProfileForm(f => ({...f, firstName: e.target.value}))}
+              placeholder="Juan"
+            />
+            <Input 
+              label={t('last_name') || 'Apellido'} 
+              value={profileForm.lastName} 
+              onChange={e => setProfileForm(f => ({...f, lastName: e.target.value}))}
+              placeholder="Pérez"
+            />
+          </div>
+          <Button type="submit" loading={updatingProfile} className="w-full sm:w-auto">
+            {t('save_changes') || 'Guardar cambios'}
+          </Button>
+        </form>
+      </Card>
+
+      {/* Security */}
+      <Card>
+        <div className="flex items-center gap-2.5 mb-5">
+          <div className="w-8 h-8 rounded-lg bg-[#6495ed] flex items-center justify-center text-white">
+            <Lock size={18} />
+          </div>
+          <h2 className="text-[16px] font-semibold text-[var(--text-primary)]">{t('security') || 'Seguridad'}</h2>
+        </div>
+        
+        <form onSubmit={handleUpdatePassword} className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <Input 
+              label={t('new_password') || 'Nueva Contraseña'} 
+              type="password"
+              value={passwordForm.newPassword} 
+              onChange={e => setPasswordForm(f => ({...f, newPassword: e.target.value}))}
+              placeholder="••••••••"
+            />
+            <Input 
+              label={t('confirm_password') || 'Confirmar Contraseña'} 
+              type="password"
+              value={passwordForm.confirmPassword} 
+              onChange={e => setPasswordForm(f => ({...f, confirmPassword: e.target.value}))}
+              placeholder="••••••••"
+            />
+          </div>
+          <Button type="submit" loading={updatingPassword} variant="secondary" className="w-full sm:w-auto whitespace-nowrap">
+            <ShieldCheck size={16} className="mr-2" /> {t('update_password') || 'Actualizar Contraseña'}
+          </Button>
+        </form>
+      </Card>
+
+      {/* Account Settings Redesign */}
+      <Card className="p-0 overflow-hidden">
+        <div className="p-5 border-b border-[var(--border)]">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-[#f0b429] flex items-center justify-center text-white">
+              <Palette size={18} />
+            </div>
+            <h2 className="text-[16px] font-semibold text-[var(--text-primary)]">{t('app_preferences') || 'Preferencias de la App'}</h2>
+          </div>
+        </div>
+
+        <div className="divide-y divide-[var(--border)]">
+          {/* Theme Toggle */}
+          <button 
+            onClick={toggleTheme}
+            className="w-full flex items-center justify-between p-5 hover:bg-[var(--surface2)] transition-colors group"
+          >
+            <div className="flex items-center gap-4 text-left">
+              <div className="w-10 h-10 rounded-xl bg-[var(--surface2)] group-hover:bg-[var(--surface)] flex items-center justify-center text-[var(--text-secondary)] transition-colors">
+                <Palette size={20} />
+              </div>
+              <div>
+                <p className="text-[14px] font-medium text-[var(--text-primary)]">{t('theme') || 'Tema'}</p>
+                <p className="text-[12px] text-[var(--text-secondary)] capitalize">{theme === 'dark' ? t('dark_mode') || 'Oscuro' : t('light_mode') || 'Claro'}</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-[12px] font-medium text-[var(--accent)] px-2.5 py-1 rounded-full bg-[var(--surface2)] border border-[var(--border)]">
+                {t('switch_theme') || 'Cambiar'}
+              </span>
+              <ChevronRight size={16} className="text-[var(--text-secondary)]" />
+            </div>
+          </button>
+
+          {/* Sign Out */}
+          <button 
+            onClick={signOut}
+            className="w-full flex items-center justify-between p-5 hover:bg-red-50 dark:hover:bg-red-950/20 transition-colors group"
+          >
+            <div className="flex items-center gap-4 text-left">
+              <div className="w-10 h-10 rounded-xl bg-red-50 dark:bg-red-950/30 group-hover:bg-red-100 dark:group-hover:bg-red-900/40 flex items-center justify-center text-red-500 transition-colors">
+                <LogOut size={20} />
+              </div>
+              <div>
+                <p className="text-[14px] font-medium text-red-500">{t('sign_out') || 'Cerrar Sesión'}</p>
+                <p className="text-[12px] text-[var(--text-secondary)]">{t('logout_description') || 'Salir de tu cuenta de forma segura'}</p>
+              </div>
+            </div>
+            <ChevronRight size={16} className="text-[var(--text-secondary)]" />
+          </button>
         </div>
       </Card>
 
       <Card>
-        <h2 className="text-base font-semibold text-[var(--text-primary)] mb-1">50/30/20 Rule Preferences</h2>
-        <p className="text-xs text-[var(--text-secondary)] mb-4">Customize how your income is distributed. Must sum to 100%.</p>
-        <div className="space-y-3">
+        <div className="flex items-center gap-2.5 mb-5">
+          <div className="w-8 h-8 rounded-lg bg-[var(--accent)] flex items-center justify-center text-white">
+            <span className="text-[13px] font-bold">50</span>
+          </div>
+          <h2 className="text-[16px] font-semibold text-[var(--text-primary)]">{t('budget_rule') || 'Regla 50/30/20'}</h2>
+        </div>
+        <p className="text-xs text-[var(--text-secondary)] mb-4">{t('rule_description') || 'Distribución de ingresos según la regla 50/30/20.'}</p>
+        <div className="space-y-4">
           {[
-            { key: 'necessities_pct', label: 'Necessities', color: 'bg-blue-500' },
-            { key: 'wants_pct', label: 'Wants', color: 'bg-purple-500' },
-            { key: 'savings_pct', label: 'Savings', color: 'bg-green-500' },
+            { key: 'necessities_pct', label: t('necessities') || 'Necesidades', color: 'bg-blue-500' },
+            { key: 'wants_pct', label: t('wants') || 'Deseos', color: 'bg-purple-500' },
+            { key: 'savings_pct', label: t('savings') || 'Ahorro', color: 'bg-green-500' },
           ].map(({ key, label, color }) => (
-            <div key={key} className="flex items-center gap-4">
-              <div className={`w-3 h-3 rounded-full flex-shrink-0 ${color}`} />
-              <label className="text-sm text-[var(--text-secondary)] w-28">{label}</label>
-              <input
-                type="number"
-                min="0"
-                max="100"
-                className="w-20 px-2 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--text-primary)] text-sm"
-                value={rule[key]}
-                onChange={e => setRule(r => ({...r, [key]: Number(e.target.value)}))}
-              />
-              <span className="text-sm text-[var(--text-secondary)]">%</span>
-              <div className="flex-1 h-2 bg-[var(--surface2)] rounded-full overflow-hidden">
-                <div className={`h-full ${color} rounded-full transition-all`} style={{ width: `${Math.min(100, rule[key])}%` }} />
+            <div key={key} className="flex flex-col gap-2">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2.5">
+                  <div className={`w-2.5 h-2.5 rounded-full ${color}`} />
+                  <label className="text-[13px] text-[var(--text-secondary)]">{label}</label>
+                </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    className="w-16 px-2 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface2)] text-[var(--text-primary)] text-[13px] font-semibold text-center outline-none focus:border-[var(--accent)]"
+                    value={rule[key]}
+                    onChange={e => setRule(r => ({...r, [key]: Number(e.target.value)}))}
+                  />
+                  <span className="text-[13px] text-[var(--text-secondary)]">%</span>
+                </div>
+              </div>
+              <div className="h-1.5 bg-[var(--surface2)] rounded-full overflow-hidden">
+                <div className={`h-full ${color} rounded-full transition-all duration-300`} style={{ width: `${Math.min(100, rule[key])}%` }} />
               </div>
             </div>
           ))}
         </div>
-        <div className={`mt-3 text-sm font-medium ${total === 100 ? 'text-green-400' : 'text-red-400'}`}>
-          Total: {total}% {total !== 100 && '(must be 100%)'}
+        <div className={`mt-4 p-3 rounded-xl text-center text-[13px] font-medium transition-colors ${total === 100 ? 'bg-green-500/10 text-green-500' : 'bg-red-500/10 text-red-500'}`}>
+          {t('total')}: {total}% {total !== 100 && `(${t('must_be_100') || 'debe sumar 100%'})`}
         </div>
-        {ruleError && <p className="text-xs text-red-500 mt-1">{ruleError}</p>}
-        <Button className="mt-4" onClick={handleSaveRule} loading={saving} disabled={total !== 100}>
-          Save Preferences
+        {ruleError && <p className="text-xs text-red-500 mt-2 text-center">{ruleError}</p>}
+        <Button className="mt-5 w-full" onClick={handleSaveRule} loading={saving} disabled={total !== 100}>
+          {t('save_preferences') || 'Guardar Preferencias'}
         </Button>
       </Card>
 
       <Card>
-        <h2 className="text-base font-semibold text-[var(--text-primary)] mb-1">Export Report</h2>
-        <p className="text-sm text-[var(--text-secondary)] mb-4">
-          Download a PDF report for the current month including income, expenses, and debt summary.
+        <div className="flex items-center gap-2.5 mb-5">
+          <div className="w-8 h-8 rounded-lg bg-[var(--text-secondary)] flex items-center justify-center text-white">
+            <jsPDF icon size={18} />
+          </div>
+          <h2 className="text-[16px] font-semibold text-[var(--text-primary)]">{t('reports') || 'Reportes'}</h2>
+        </div>
+        <p className="text-[13px] text-[var(--text-secondary)] mb-5">
+          {t('export_description') || 'Descarga un informe detallado en PDF con el resumen de tus finanzas del mes actual.'}
         </p>
-        <Button onClick={handleExportPDF} loading={exporting} variant="secondary">
-          Export Monthly PDF
+        <Button onClick={handleExportPDF} loading={exporting} variant="secondary" className="w-full">
+          <FileDown size={16} className="mr-2" /> {t('export_pdf_button') || 'Exportar Reporte Mensual'}
         </Button>
       </Card>
     </div>

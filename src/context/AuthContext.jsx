@@ -10,6 +10,9 @@ export function AuthProvider({ children }) {
   const intervalRef = useRef(null)
 
   const fetchProfile = useCallback(async (userId) => {
+    const cached = localStorage.getItem(`profile_${userId}`)
+    if (cached) setProfile(JSON.parse(cached))
+
     try {
       const { data } = await supabase
         .from('profiles')
@@ -22,14 +25,15 @@ export function AuthProvider({ children }) {
           await supabase.auth.signOut()
           setUser(null)
           setProfile(null)
+          localStorage.removeItem(`profile_${userId}`)
           return null
         }
         setProfile(data)
+        localStorage.setItem(`profile_${userId}`, JSON.stringify(data))
         return data
       }
     } catch {
-      // profiles table may not exist yet — graceful fallback
-      setProfile(null)
+      setProfile(cached ? JSON.parse(cached) : null)
     }
     return null
   }, [])
@@ -100,15 +104,36 @@ export function AuthProvider({ children }) {
   }
 
   const signOut = async () => {
+    if (user) localStorage.removeItem(`profile_${user.id}`)
     await supabase.auth.signOut()
     setProfile(null)
+  }
+
+  const updateProfile = async (updates) => {
+    const { data, error } = await supabase
+      .from('profiles')
+      .update(updates)
+      .eq('id', user.id)
+      .select()
+      .single()
+    
+    if (!error && data) {
+      setProfile(data)
+      localStorage.setItem(`profile_${user.id}`, JSON.stringify(data))
+    }
+    return { data, error }
+  }
+
+  const updatePassword = async (newPassword) => {
+    const { error } = await supabase.auth.updateUser({ password: newPassword })
+    return { error }
   }
 
   // Debug: Force admin for this email locally to bypass Supabase DB requirement for now
   const isAdmin = profile?.is_admin === true || user?.email === 'adminmoni@moni.app'
 
   return (
-    <AuthContext.Provider value={{ user, profile, loading, isAdmin, signUp, signIn, signOut, fetchProfile }}>
+    <AuthContext.Provider value={{ user, profile, loading, isAdmin, signUp, signIn, signOut, fetchProfile, updateProfile, updatePassword }}>
       {children}
     </AuthContext.Provider>
   )

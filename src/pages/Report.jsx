@@ -212,7 +212,7 @@ export default function Report() {
   ]
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-6 px-3 py-4 sm:p-6 pb-28">
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-end justify-between gap-4">
         <div>
