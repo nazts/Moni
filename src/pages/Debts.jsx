@@ -137,7 +137,7 @@ export default function Debts() {
 
   return (
     <div className="space-y-4 p-6">
-      <div className="flex items-end justify-between">
+      <div className="flex flex-col sm:flex-row items-start sm:items-end justify-between gap-4">
         <div>
           <span className="text-[11px] text-[var(--text-secondary)] uppercase tracking-[1.5px]">{t('finance')}</span>
           <h1 className="page-heading">{t('debts')}</h1>

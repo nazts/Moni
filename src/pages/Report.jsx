@@ -214,7 +214,7 @@ export default function Report() {
   return (
     <div className="space-y-6 p-6">
       {/* Page Header */}
-      <div className="flex items-end justify-between">
+      <div className="flex flex-col sm:flex-row items-start sm:items-end justify-between gap-4">
         <div>
           <span className="text-[11px] text-[var(--text-secondary)] uppercase tracking-[1.5px]">
             {language === 'es' ? 'Finanzas' : 'Finance'}
