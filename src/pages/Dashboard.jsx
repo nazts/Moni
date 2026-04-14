@@ -1,21 +1,37 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { TrendingUp, TrendingDown, Target, Lock, ArrowRight, Plus, Briefcase, Monitor, Gift, ShoppingCart, Home, Car, Tv, Activity, Book, ShoppingBag, Zap, CreditCard, Box } from 'lucide-react'
+import { TrendingUp, TrendingDown, Target, Lock, Briefcase, Monitor, Gift, ShoppingCart, Home, Car, Tv, Activity, Book, ShoppingBag, Zap, CreditCard, Box } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import { useSettings } from '../context/SettingsContext'
 import { useOfflineQueue } from '../context/OfflineQueueContext'
 import { useTranslation } from 'react-i18next'
-import Card from '../components/ui/Card'
-import Modal from '../components/ui/Modal'
-import Button from '../components/ui/Button'
-import Input from '../components/ui/Input'
 import Alert from '../components/ui/Alert'
 import LoadingSpinner from '../components/ui/LoadingSpinner'
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts'
 
 const INCOME_CATEGORIES = ['Salary', 'Freelance', 'Investment', 'Gift', 'Other']
 const EXPENSE_CATEGORIES = ['Food', 'Housing', 'Transport', 'Entertainment', 'Health', 'Education', 'Shopping', 'Utilities', 'Debt Payment', 'Savings', 'Other']
+const GOAL_CONTRIBUTION_PREFIX = '[GOAL_CONTRIBUTION] '
+
+function parseGoalContribution(description = '') {
+  const rawDescription = String(description || '')
+  const marker = '[GOAL_CONTRIBUTION]'
+  if (!rawDescription.startsWith(marker)) {
+    return { isGoalContribution: false, goalName: '', note: '', displayDescription: rawDescription }
+  }
+
+  const raw = rawDescription.slice(marker.length).trimStart()
+  const sepIndex = raw.indexOf(' | ')
+  const goalName = sepIndex >= 0 ? raw.slice(0, sepIndex) : raw
+  const note = sepIndex >= 0 ? raw.slice(sepIndex + 3) : ''
+
+  return {
+    isGoalContribution: true,
+    goalName,
+    note,
+    displayDescription: note || goalName,
+  }
+}
 
 export default function Dashboard() {
   const { user, profile } = useAuth()
@@ -32,10 +48,20 @@ export default function Dashboard() {
   const [submitting, setSubmitting] = useState(false)
   const [alert, setAlert] = useState(null)
   const [selectedCat, setSelectedCat] = useState('')
+  const DASH_CACHE_KEY = `dash_${user?.id}`
+
+  const persistDashCache = (next = {}) => {
+    if (!user?.id) return
+    localStorage.setItem(DASH_CACHE_KEY, JSON.stringify({
+      transactions: next.transactions ?? transactions,
+      goals: next.goals ?? goals,
+      debts: next.debts ?? debts,
+      rule: next.rule ?? savingsRule,
+    }))
+  }
 
   async function fetchData() {
-    const cacheKey = `dash_${user.id}`
-    const cached = localStorage.getItem(cacheKey)
+    const cached = localStorage.getItem(DASH_CACHE_KEY)
     if (cached) {
       try {
         const parsed = JSON.parse(cached)
@@ -44,7 +70,9 @@ export default function Dashboard() {
         setDebts(parsed.debts || [])
         if (parsed.rule) setSavingsRule(parsed.rule)
         setLoading(false)
-      } catch (e) {}
+      } catch (e) {
+        localStorage.removeItem(DASH_CACHE_KEY)
+      }
     } else {
       setLoading(true)
     }
@@ -69,7 +97,7 @@ export default function Dashboard() {
       setDebts(newDebts)
       setSavingsRule(newRule)
 
-      localStorage.setItem(cacheKey, JSON.stringify({
+      localStorage.setItem(DASH_CACHE_KEY, JSON.stringify({
         transactions: newTransactions,
         goals: newGoals,
         debts: newDebts,
@@ -90,7 +118,58 @@ export default function Dashboard() {
     setSubmitting(true)
     let offlineSaved = false
 
-    if (showModal === 'income' || showModal === 'expense') {
+    if (showModal === 'income' && form.linked_goal) {
+      const contributionUSD = convertToUSD(Number(form.amount))
+      const goal = goals.find(g => g.id === form.linked_goal)
+
+      if (!goal) {
+        setAlert({ type: 'error', message: t('error') || 'Error' })
+        setSubmitting(false)
+        return
+      }
+
+      const contributionNote = (form.description || '').trim()
+      const contributionPayload = {
+        user_id: user.id,
+        type: 'expense',
+        amount: contributionUSD,
+        category: 'Savings',
+        description: `${GOAL_CONTRIBUTION_PREFIX}${goal.name}${contributionNote ? ` | ${contributionNote}` : ''}`,
+        date: form.date || new Date().toISOString().split('T')[0],
+      }
+
+      const newAmount = Number(goal.current_amount || 0) + contributionUSD
+      const [goalRes, txRes] = await Promise.all([
+        mutate('savings_goals', 'update', { current_amount: newAmount }, { column: 'id', value: goal.id }),
+        mutate('transactions', 'insert', contributionPayload)
+      ])
+
+      offlineSaved = goalRes.offline || txRes.offline
+
+      // Reflect contribution immediately, including offline mode.
+      const updatedGoals = goals.map(g => g.id === goal.id ? { ...g, current_amount: newAmount } : g)
+      setGoals(updatedGoals)
+      let updatedTransactions = transactions
+
+      if (txRes.offline) {
+        updatedTransactions = [
+          { ...contributionPayload, id: txRes.localId, _local: true, created_at: new Date().toISOString() },
+          ...transactions,
+        ]
+        setTransactions(updatedTransactions)
+      } else if (txRes.data) {
+        updatedTransactions = [txRes.data, ...transactions]
+        setTransactions(updatedTransactions)
+      }
+      persistDashCache({ goals: updatedGoals, transactions: updatedTransactions })
+
+      setAlert({
+        type: offlineSaved ? 'warning' : 'success',
+        message: offlineSaved
+          ? (t('saved_offline') || 'Guardado localmente. Se sincronizará luego.')
+          : (t('goal_contribution_saved') || 'Aporte a la meta guardado')
+      })
+    } else if (showModal === 'income' || showModal === 'expense') {
       const dbAmount = convertToUSD(Number(form.amount))
       const payload = {
         user_id: user.id,
@@ -104,16 +183,10 @@ export default function Dashboard() {
       const { offline, localId } = await mutate('transactions', 'insert', payload)
       offlineSaved = offline
 
-      if (!offline && showModal === 'income' && form.linked_goal) {
-        const goal = goals.find(g => g.id === form.linked_goal)
-        if (goal) {
-          const newAmount = Number(goal.current_amount) + dbAmount
-          await mutate('savings_goals', 'update', { current_amount: newAmount }, { column: 'id', value: goal.id })
-        }
-      } else if (offline) {
+      if (offline) {
          const updated = [{ ...payload, id: localId, _local: true, created_at: new Date().toISOString() }, ...transactions]
          setTransactions(updated)
-         // Not updating linked goal offline to keep it simple, they should use normal UI for complex edits
+        persistDashCache({ transactions: updated })
       }
 
     } else if (showModal === 'goal') {
@@ -127,7 +200,9 @@ export default function Dashboard() {
       const { offline, localId } = await mutate('savings_goals', 'insert', payload)
       offlineSaved = offline
       if (offline) {
-         setGoals([{ ...payload, id: localId, _local: true, created_at: new Date().toISOString() }, ...goals])
+        const updated = [{ ...payload, id: localId, _local: true, created_at: new Date().toISOString() }, ...goals]
+        setGoals(updated)
+        persistDashCache({ goals: updated })
       }
     } else if (showModal === 'debt') {
       const payload = {
@@ -140,11 +215,18 @@ export default function Dashboard() {
       const { offline, localId } = await mutate('debts', 'insert', payload)
       offlineSaved = offline
       if (offline) {
-         setDebts([{ ...payload, id: localId, _local: true, created_at: new Date().toISOString() }, ...debts])
+        const updated = [{ ...payload, id: localId, _local: true, created_at: new Date().toISOString() }, ...debts]
+        setDebts(updated)
+        persistDashCache({ debts: updated })
       }
     }
 
-    setAlert({ type: offlineSaved ? 'warning' : 'success', message: offlineSaved ? (t('saved_offline') || 'Guardado localmente. Se sincronizará luego.') : t('saved_successfully') })
+    if (!(showModal === 'income' && form.linked_goal)) {
+      setAlert({
+        type: offlineSaved ? 'warning' : 'success',
+        message: offlineSaved ? (t('saved_offline') || 'Guardado localmente. Se sincronizará luego.') : t('saved_successfully')
+      })
+    }
     setShowModal(null)
     setForm({})
     setSelectedCat('')
@@ -257,28 +339,28 @@ export default function Dashboard() {
       {/* Quick Actions */}
       <div className="px-3 mt-6 sm:px-7">
         <div className="text-[11px] text-[var(--text-secondary)] uppercase tracking-[1.2px] mb-3.5">{t('quick_actions')}</div>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-2.5">
           {[
-            { type: 'income', label: `+ ${t('income')}`, desc: t('record_income'), color: '#34c759', icon: <TrendingUp size={20} /> },
-            { type: 'expense', label: `- ${t('expense')}`, desc: t('record_expense'), color: '#ff453a', icon: <TrendingDown size={20} /> },
-            { type: 'goal', label: t('goal'), desc: t('create_savings_goal'), color: '#f0b429', icon: <Target size={20} /> },
-            { type: 'debt', label: t('debt'), desc: t('record_debt'), color: '#6495ed', icon: <Lock size={20} /> },
+            { type: 'income', label: `+ ${t('income')}`, desc: t('record_income'), color: '#34c759', icon: <TrendingUp className="w-6 h-6 sm:w-5 sm:h-5" /> },
+            { type: 'expense', label: `- ${t('expense')}`, desc: t('record_expense'), color: '#ff453a', icon: <TrendingDown className="w-6 h-6 sm:w-5 sm:h-5" /> },
+            { type: 'goal', label: t('goal'), desc: t('create_savings_goal'), color: '#f0b429', icon: <Target className="w-6 h-6 sm:w-5 sm:h-5" /> },
+            { type: 'debt', label: t('debt'), desc: t('record_debt'), color: '#6495ed', icon: <Lock className="w-6 h-6 sm:w-5 sm:h-5" /> },
           ].map(qa => (
             <button
               key={qa.type}
               onClick={() => { setShowModal(qa.type); setForm({ date: new Date().toISOString().split('T')[0] }); setSelectedCat('') }}
-              className="bg-[var(--surface)] border rounded-[14px] p-3.5 sm:p-4 text-left transition-all duration-200 hover:-translate-y-1 hover:shadow-lg flex flex-col gap-2.5 sm:gap-3 group min-h-[110px]"
+              className="bg-[var(--surface)] border rounded-[14px] p-4 sm:p-4 text-left transition-all duration-200 hover:-translate-y-1 hover:shadow-lg flex flex-col gap-3 group min-h-[132px] sm:min-h-[110px]"
               style={{ borderColor: `${qa.color}40` }}
             >
               <div
-                className="w-10 h-10 rounded-[11px] flex items-center justify-center transition-transform duration-200 group-hover:scale-110"
+                className="w-12 h-12 sm:w-10 sm:h-10 rounded-[12px] sm:rounded-[11px] flex items-center justify-center transition-transform duration-200 group-hover:scale-110"
                 style={{ background: `${qa.color}25`, color: qa.color }}
               >
                 {qa.icon}
               </div>
               <div className="overflow-hidden">
-                <div className="text-[12px] sm:text-[13px] font-semibold truncate" style={{ color: qa.color }}>{qa.label}</div>
-                <div className="text-[10px] sm:text-[11px] text-[var(--text-secondary)] leading-tight mt-0.5 line-clamp-2">{qa.desc}</div>
+                <div className="text-[14px] sm:text-[13px] font-semibold truncate" style={{ color: qa.color }}>{qa.label}</div>
+                <div className="text-[12px] sm:text-[11px] text-[var(--text-secondary)] leading-tight mt-0.5 line-clamp-2">{qa.desc}</div>
               </div>
             </button>
           ))}
@@ -325,7 +407,9 @@ export default function Dashboard() {
           </div>
         ) : (
           <div className="flex flex-col gap-2">
-            {transactions.slice(0, 15).map(tx => (
+            {transactions.slice(0, 15).map(tx => {
+              const contributionMeta = parseGoalContribution(tx.description || '')
+              return (
               <div key={tx.id} className="flex items-center gap-3 px-3.5 py-3 bg-[var(--surface)] border border-[var(--border)] rounded-[12px] hover:border-[var(--accent)] transition-colors cursor-pointer">
                 <div 
                   className="w-9 h-9 rounded-[10px] flex items-center justify-center flex-shrink-0"
@@ -334,21 +418,30 @@ export default function Dashboard() {
                   {getCategoryIcon(tx.category)}
                 </div>
                 <div className="flex-1 min-w-0">
-                  <div className="text-[13px] text-[var(--text-primary)] font-medium truncate">
-                    {tx.description || (() => {
-                      const catName = tx.category || 'other'
-                      const key = 'cat_' + catName.toLowerCase().replace(' ', '_')
-                      const tr = t(key)
-                      return tr === key ? catName : tr
-                    })()}
+                  <div className="text-[13px] text-[var(--text-primary)] font-medium truncate flex items-center gap-1.5">
+                    <span className="truncate">
+                      {contributionMeta.displayDescription || (() => {
+                        const catName = tx.category || 'other'
+                        const key = 'cat_' + catName.toLowerCase().replace(' ', '_')
+                        const tr = t(key)
+                        return tr === key ? catName : tr
+                      })()}
+                    </span>
+                    {contributionMeta.isGoalContribution && (
+                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-[rgba(52,199,89,0.15)] text-[#34c759] border border-[rgba(52,199,89,0.35)] flex-shrink-0">
+                        {t('goal_contribution_tag') || 'Aporte a meta'}
+                      </span>
+                    )}
                   </div>
                   <div className="text-[11px] text-[var(--text-secondary)] mt-0.5">
-                    {tx.type === 'income' ? t('income') : t('expense')} · {(() => {
+                    {contributionMeta.isGoalContribution
+                      ? `${t('goal')}: ${contributionMeta.goalName}`
+                      : `${tx.type === 'income' ? t('income') : t('expense')} · ${(() => {
                       const catName = tx.category || 'other'
                       const key = 'cat_' + catName.toLowerCase().replace(' ', '_')
                       const tr = t(key)
                       return tr === key ? catName : tr
-                    })()}
+                      })()}`}
                   </div>
                 </div>
                 <div className="text-right flex-shrink-0">
@@ -360,7 +453,8 @@ export default function Dashboard() {
                   </div>
                 </div>
               </div>
-            ))}
+              )
+            })}
           </div>
         )}
       </div>
@@ -410,13 +504,20 @@ export default function Dashboard() {
                 <div key={field.key} className="mb-3.5">
                   <label className="text-[11px] text-[var(--text-secondary)] uppercase tracking-[0.8px] mb-1.5 block">{field.label}</label>
                   {field.type === 'select' ? (
-                    <select
-                      value={form[field.key] || ''}
-                      onChange={(e) => setForm(f => ({ ...f, [field.key]: e.target.value }))}
-                      className="w-full bg-[var(--surface2)] border border-[var(--border)] rounded-[10px] px-3 py-2.5 text-[var(--text-primary)] text-[14px] outline-none focus:border-[var(--accent)] transition-colors"
-                    >
-                      {field.options.map(opt => <option key={opt.value} value={opt.value} className="bg-[var(--surface)]">{opt.label}</option>)}
-                    </select>
+                    <>
+                      <select
+                        value={form[field.key] || ''}
+                        onChange={(e) => setForm(f => ({ ...f, [field.key]: e.target.value }))}
+                        className="w-full bg-[var(--surface2)] border border-[var(--border)] rounded-[10px] px-3 py-2.5 text-[var(--text-primary)] text-[14px] outline-none focus:border-[var(--accent)] transition-colors"
+                      >
+                        {field.options.map(opt => <option key={opt.value} value={opt.value} className="bg-[var(--surface)]">{opt.label}</option>)}
+                      </select>
+                      {field.key === 'linked_goal' && (
+                        <p className="mt-1.5 text-[11px] text-[var(--text-secondary)] leading-snug">
+                          {t('goal_link_contribution_hint') || 'Si eliges una meta, el monto se guarda como aporte y no como ingreso adicional.'}
+                        </p>
+                      )}
+                    </>
                   ) : (
                     <input
                       type={field.type}

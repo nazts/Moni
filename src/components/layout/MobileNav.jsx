@@ -15,6 +15,7 @@ export default function MobileNav({ isHidden, onOpenMenu }) {
   ]
   
   const [keyboardVisible, setKeyboardVisible] = useState(false)
+  const [compactNav, setCompactNav] = useState(false)
 
   // Detect when keyboard is active by checking focus on inputs
   useEffect(() => {
@@ -32,13 +33,20 @@ export default function MobileNav({ isHidden, onOpenMenu }) {
     }
   }, [])
 
+  useEffect(() => {
+    const onResize = () => setCompactNav(window.innerWidth <= 360)
+    onResize()
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
+
   return (
     <div 
-      className={`lg:hidden fixed bottom-8 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-[400px] transition-all duration-300 ease-out ${
+      className={`lg:hidden fixed bottom-[calc(0.75rem+env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-[400px] transition-all duration-300 ease-out ${
         (isHidden || keyboardVisible) ? 'translate-y-[200%] opacity-0 pointer-events-none' : 'translate-y-0 opacity-100'
       }`}
     >
-      <div className="flex items-center justify-between px-2 py-2 rounded-[24px] shadow-2xl border"
+      <div className="flex items-center justify-between px-2 py-2 rounded-[26px] border shadow-2xl overflow-hidden"
         style={{ 
           background: 'var(--surface)', 
           borderColor: 'var(--border)',
@@ -51,7 +59,7 @@ export default function MobileNav({ isHidden, onOpenMenu }) {
             <NavLink 
               key={tab.to} 
               to={tab.to} 
-              className="relative flex items-center justify-center py-3 px-5 transition-colors duration-300"
+              className={`relative flex items-center justify-center min-h-[52px] overflow-hidden transition-all duration-200 ${isActive ? (compactNav ? 'px-4.5 min-w-[104px]' : 'px-8 min-w-[168px]') : (compactNav ? 'px-2.5 min-w-[44px] mx-0.5' : 'px-5.5 min-w-[58px] mx-0.5')}`}
               style={{
                 color: isActive ? 'var(--bg)' : 'var(--text-secondary)'
               }}
@@ -59,22 +67,22 @@ export default function MobileNav({ isHidden, onOpenMenu }) {
               {isActive && (
                   <motion.div
                     layoutId="navPill"
-                    className="absolute inset-0 bg-[var(--accent)] z-0"
-                    style={{ borderRadius: '20px' }}
-                    transition={{ type: "spring", stiffness: 400, damping: 30 }}
+                    className="absolute inset-[2px] bg-[var(--accent)] z-0 pointer-events-none"
+                    style={{ borderRadius: '22px' }}
+                    transition={{ type: "spring", stiffness: 520, damping: 44, mass: 0.6 }}
                   />
               )}
               
-              <div className="flex items-center gap-2.5 z-10">
-                <tab.icon size={22} strokeWidth={isActive ? 2.5 : 2} />
+              <div className={`flex items-center z-10 ${isActive ? (compactNav ? 'gap-2' : 'gap-3.5') : (compactNav ? 'gap-1.5' : 'gap-2.5')}`}>
+                <tab.icon size={compactNav ? 21 : 24} strokeWidth={isActive ? 2.5 : 2} />
                 <AnimatePresence mode="popLayout" initial={false}>
                   {isActive && (
                     <motion.span 
-                      initial={{ opacity: 0, width: 0, x: -12 }}
+                      initial={{ opacity: 0, width: 0, x: -5 }}
                       animate={{ opacity: 1, width: 'auto', x: 0 }}
-                      exit={{ opacity: 0, width: 0, x: -12 }}
-                      transition={{ duration: 0.25, ease: "easeOut" }}
-                      className="text-[14px] font-bold whitespace-nowrap overflow-hidden"
+                      exit={{ opacity: 0, width: 0, x: -5 }}
+                      transition={{ duration: 0.16, ease: "easeOut" }}
+                      className={`font-bold whitespace-nowrap overflow-hidden text-ellipsis pr-1 ${compactNav ? 'text-[12.5px] max-w-[68px]' : 'text-[15px] max-w-[118px]'}`}
                     >
                       {tab.label}
                     </motion.span>
@@ -90,14 +98,14 @@ export default function MobileNav({ isHidden, onOpenMenu }) {
           onClick={onOpenMenu}
           className="relative flex items-center justify-center transition-all duration-300"
           style={{
-            padding: '12px 20px',
-            borderRadius: '20px',
+            padding: compactNav ? '12px 12px' : '13px 21px',
+            borderRadius: '22px',
             color: 'var(--text-secondary)',
             background: 'transparent'
           }}
         >
           <div className="flex items-center gap-2">
-            <Menu size={22} strokeWidth={2} />
+            <Menu size={compactNav ? 21 : 24} strokeWidth={2} />
           </div>
         </button>
 

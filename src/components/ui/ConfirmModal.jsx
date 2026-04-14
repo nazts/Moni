@@ -36,9 +36,9 @@ export function useConfirm() {
         onClick={handleCancel}
       />
       {/* Dialog */}
-      <div className="relative bg-[var(--surface)] border border-[var(--border)] rounded-[18px] shadow-2xl w-full max-w-[340px] p-6 flex flex-col gap-5">
+      <div className="relative bg-[var(--surface)] border border-[var(--border)] rounded-[16px] shadow-2xl w-full max-w-[340px] p-5.5 flex flex-col gap-4.5">
         {/* Icon + Message */}
-        <div className="flex items-start gap-4">
+        <div className="flex items-start gap-3">
           <div className="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0"
             style={{ background: 'rgba(255,69,58,0.12)', color: 'var(--red)' }}>
             <AlertTriangle size={20} />

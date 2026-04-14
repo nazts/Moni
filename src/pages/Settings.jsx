@@ -7,7 +7,8 @@ import { useTranslation } from 'react-i18next'
 import Card from '../components/ui/Card'
 import Button from '../components/ui/Button'
 import Alert from '../components/ui/Alert'
-import { User, Lock, Palette, LogOut, ChevronRight, Mail, ShieldCheck } from 'lucide-react'
+import LoadingSpinner from '../components/ui/LoadingSpinner'
+import { User, Lock, Palette, LogOut, ChevronRight, Mail, ShieldCheck, FileDown } from 'lucide-react'
 import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import Input from '../components/ui/Input'
@@ -37,6 +38,8 @@ export default function Settings() {
     confirmPassword: ''
   })
   const [updatingPassword, setUpdatingPassword] = useState(false)
+  const [recoveringPassword, setRecoveringPassword] = useState(false)
+  const budgetRuleComingSoon = true
 
   useEffect(() => {
     if (profile) {
@@ -85,6 +88,25 @@ export default function Settings() {
       setPasswordForm({ newPassword: '', confirmPassword: '' })
     }
     setUpdatingPassword(false)
+  }
+
+  const handleRecoverPassword = async () => {
+    if (!user?.email) {
+      setAlert({ type: 'error', message: t('error') || 'Error' })
+      return
+    }
+
+    setRecoveringPassword(true)
+    const { error } = await supabase.auth.resetPasswordForEmail(user.email, {
+      redirectTo: `${window.location.origin}/login`,
+    })
+
+    if (error) {
+      setAlert({ type: 'error', message: error.message })
+    } else {
+      setAlert({ type: 'success', message: t('password_recovery_sent') || 'Te enviamos un correo para recuperar tu contraseña.' })
+    }
+    setRecoveringPassword(false)
   }
 
   const handleSaveRule = async () => {
@@ -298,7 +320,7 @@ export default function Settings() {
 
       {alert && <Alert type={alert.type} message={alert.message} onClose={() => setAlert(null)} />}
 
-      {/* Personal Info */}
+      {/* Personal + Security in one window */}
       <Card className="overflow-hidden">
         <div className="flex items-center gap-2.5 mb-5">
           <div className="w-8 h-8 rounded-lg bg-[var(--accent)] flex items-center justify-center text-white">
@@ -338,38 +360,45 @@ export default function Settings() {
             {t('save_changes') || 'Guardar cambios'}
           </Button>
         </form>
-      </Card>
 
-      {/* Security */}
-      <Card>
-        <div className="flex items-center gap-2.5 mb-5">
-          <div className="w-8 h-8 rounded-lg bg-[#6495ed] flex items-center justify-center text-white">
-            <Lock size={18} />
+        <div className="mt-6 pt-5 border-t border-[var(--border)]">
+          <div className="flex items-center gap-2.5 mb-5">
+            <div className="w-8 h-8 rounded-lg bg-[#6495ed] flex items-center justify-center text-white">
+              <Lock size={18} />
+            </div>
+            <h2 className="text-[16px] font-semibold text-[var(--text-primary)]">{t('security') || 'Seguridad'}</h2>
           </div>
-          <h2 className="text-[16px] font-semibold text-[var(--text-primary)]">{t('security') || 'Seguridad'}</h2>
+
+          <form onSubmit={handleUpdatePassword} className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <Input 
+                label={t('new_password') || 'Nueva Contraseña'} 
+                type="password"
+                value={passwordForm.newPassword} 
+                onChange={e => setPasswordForm(f => ({...f, newPassword: e.target.value}))}
+                placeholder="••••••••"
+              />
+              <Input 
+                label={t('confirm_password') || 'Confirmar Contraseña'} 
+                type="password"
+                value={passwordForm.confirmPassword} 
+                onChange={e => setPasswordForm(f => ({...f, confirmPassword: e.target.value}))}
+                placeholder="••••••••"
+              />
+            </div>
+            <div className="flex flex-col sm:flex-row gap-2.5">
+              <Button type="submit" loading={updatingPassword} variant="secondary" className="w-full sm:w-auto whitespace-nowrap">
+                <ShieldCheck size={16} className="mr-2" /> {t('update_password') || 'Actualizar Contraseña'}
+              </Button>
+              <Button type="button" onClick={handleRecoverPassword} loading={recoveringPassword} variant="ghost" className="w-full sm:w-auto whitespace-nowrap">
+                <Mail size={16} className="mr-2" /> {t('recover_password') || 'Recuperar contraseña'}
+              </Button>
+            </div>
+          </form>
+          <p className="text-[11px] text-[var(--text-secondary)] mt-2">
+            {t('recover_password_hint') || 'Te enviaremos un correo para restablecer tu contraseña en Supabase.'}
+          </p>
         </div>
-        
-        <form onSubmit={handleUpdatePassword} className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <Input 
-              label={t('new_password') || 'Nueva Contraseña'} 
-              type="password"
-              value={passwordForm.newPassword} 
-              onChange={e => setPasswordForm(f => ({...f, newPassword: e.target.value}))}
-              placeholder="••••••••"
-            />
-            <Input 
-              label={t('confirm_password') || 'Confirmar Contraseña'} 
-              type="password"
-              value={passwordForm.confirmPassword} 
-              onChange={e => setPasswordForm(f => ({...f, confirmPassword: e.target.value}))}
-              placeholder="••••••••"
-            />
-          </div>
-          <Button type="submit" loading={updatingPassword} variant="secondary" className="w-full sm:w-auto whitespace-nowrap">
-            <ShieldCheck size={16} className="mr-2" /> {t('update_password') || 'Actualizar Contraseña'}
-          </Button>
-        </form>
       </Card>
 
       {/* Account Settings Redesign */}
@@ -425,7 +454,19 @@ export default function Settings() {
         </div>
       </Card>
 
-      <Card>
+      <Card className="relative overflow-hidden">
+        {budgetRuleComingSoon && (
+          <div className="absolute top-3 right-3 z-10 px-2.5 py-1 rounded-full text-[11px] font-semibold uppercase tracking-[0.8px] bg-[var(--accent)] text-white shadow-sm">
+            Proximamente
+          </div>
+        )}
+        {budgetRuleComingSoon && (
+          <div
+            className="absolute inset-0 z-[9] pointer-events-auto backdrop-blur-[3px]"
+            style={{ background: 'var(--surface)', opacity: 0.58 }}
+          />
+        )}
+        <div className={budgetRuleComingSoon ? 'pointer-events-none select-none blur-[7px] opacity-25' : ''}>
         <div className="flex items-center gap-2.5 mb-5">
           <div className="w-8 h-8 rounded-lg bg-[var(--accent)] flex items-center justify-center text-white">
             <span className="text-[13px] font-bold">50</span>
@@ -450,6 +491,7 @@ export default function Settings() {
                     type="number"
                     min="0"
                     max="100"
+                    disabled={budgetRuleComingSoon}
                     className="w-16 px-2 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface2)] text-[var(--text-primary)] text-[13px] font-semibold text-center outline-none focus:border-[var(--accent)]"
                     value={rule[key]}
                     onChange={e => setRule(r => ({...r, [key]: Number(e.target.value)}))}
@@ -467,15 +509,16 @@ export default function Settings() {
           {t('total')}: {total}% {total !== 100 && `(${t('must_be_100') || 'debe sumar 100%'})`}
         </div>
         {ruleError && <p className="text-xs text-red-500 mt-2 text-center">{ruleError}</p>}
-        <Button className="mt-5 w-full" onClick={handleSaveRule} loading={saving} disabled={total !== 100}>
+        <Button className="mt-5 w-full" onClick={handleSaveRule} loading={saving} disabled={budgetRuleComingSoon || total !== 100}>
           {t('save_preferences') || 'Guardar Preferencias'}
         </Button>
+        </div>
       </Card>
 
       <Card>
         <div className="flex items-center gap-2.5 mb-5">
           <div className="w-8 h-8 rounded-lg bg-[var(--text-secondary)] flex items-center justify-center text-white">
-            <jsPDF icon size={18} />
+            <FileDown size={18} />
           </div>
           <h2 className="text-[16px] font-semibold text-[var(--text-primary)]">{t('reports') || 'Reportes'}</h2>
         </div>

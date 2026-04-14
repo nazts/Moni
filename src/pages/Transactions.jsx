@@ -14,6 +14,25 @@ import LoadingSpinner from '../components/ui/LoadingSpinner'
 import { useConfirm } from '../components/ui/ConfirmModal'
 
 const defaultForm = { type: 'expense', amount: '', category: '', description: '', date: new Date().toISOString().split('T')[0] }
+const GOAL_CONTRIBUTION_MARKER = '[GOAL_CONTRIBUTION]'
+
+function parseGoalContribution(description = '') {
+  const rawDescription = String(description || '')
+  if (!rawDescription.startsWith(GOAL_CONTRIBUTION_MARKER)) {
+    return { isGoalContribution: false, goalName: '', note: '', displayDescription: rawDescription }
+  }
+
+  const raw = rawDescription.slice(GOAL_CONTRIBUTION_MARKER.length).trimStart()
+  const sepIndex = raw.indexOf(' | ')
+  const goalName = sepIndex >= 0 ? raw.slice(0, sepIndex) : raw
+  const note = sepIndex >= 0 ? raw.slice(sepIndex + 3) : ''
+  return {
+    isGoalContribution: true,
+    goalName,
+    note,
+    displayDescription: note || goalName,
+  }
+}
 
 export default function Transactions() {
   const { user } = useAuth()
@@ -132,7 +151,9 @@ export default function Transactions() {
       localStorage.setItem(CACHE_KEY, JSON.stringify(updated))
       setAlert({ type: 'warning', message: t('deleted_offline') || 'Eliminado localmente. Se sincronizará al reconectarse.' })
     } else {
-      setTransactions(prev => prev.filter(t => t.id !== tx.id))
+      const updated = transactions.filter(t => t.id !== tx.id)
+      setTransactions(updated)
+      localStorage.setItem(CACHE_KEY, JSON.stringify(updated))
       setAlert({ type: 'success', message: t('transaction_deleted') })
     }
   }
@@ -212,16 +233,29 @@ export default function Transactions() {
           <p className="text-center text-[var(--text-secondary)] py-8">{t('no_transactions')}</p>
         ) : (
           <div className="divide-y divide-[var(--border)]">
-            {filtered.map(tx => (
+            {filtered.map(tx => {
+              const contributionMeta = parseGoalContribution(tx.description || '')
+              return (
               <div key={tx.id} className="flex items-center justify-between py-3 first:pt-0 last:pb-0">
                 <div className="flex items-center gap-3">
                   <div className={`w-2 h-2 rounded-full flex-shrink-0 ${tx.type === 'income' ? 'bg-green-400' : 'bg-red-400'}`} />
                   <div>
                     <div className="flex items-center gap-1.5">
                       <p className="text-sm font-medium text-[var(--text-primary)]">{tx.category}</p>
+                      {contributionMeta.isGoalContribution && (
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-[rgba(52,199,89,0.15)] text-[#34c759] border border-[rgba(52,199,89,0.35)]">
+                          {t('goal_contribution_tag') || 'Aporte meta'}
+                        </span>
+                      )}
                       {tx._local && <span className="text-[10px] px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-500 border border-zinc-700">local</span>}
                     </div>
-                    {tx.description && <p className="text-xs text-[var(--text-secondary)]">{tx.description}</p>}
+                    {contributionMeta.displayDescription && (
+                      <p className="text-xs text-[var(--text-secondary)]">
+                        {contributionMeta.isGoalContribution
+                          ? `${t('goal')}: ${contributionMeta.goalName}${contributionMeta.note ? ` · ${contributionMeta.note}` : ''}`
+                          : contributionMeta.displayDescription}
+                      </p>
+                    )}
                     <p className="text-xs text-[var(--text-secondary)]">{new Date(tx.date).toLocaleDateString()}</p>
                   </div>
                 </div>
@@ -234,7 +268,8 @@ export default function Transactions() {
                   </button>
                 </div>
               </div>
-            ))}
+              )
+            })}
           </div>
         )}
       </Card>

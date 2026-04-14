@@ -108,3 +108,34 @@ supabase/
   fix_rls_recursion.sql
   add_onboarding.sql
 ```
+
+---
+
+## 📘 Change Log
+
+- Full change history for the current release: [CHANGELOG.md](CHANGELOG.md)
+
+## 🆕 Recent Updates (v0.3)
+
+- Mobile UI rebalanced for consistent sizing across cards, buttons, inputs, modals, and navigation.
+- Floating pickers added in sidebar:
+  - Custom language picker (replaces native select).
+  - Currency picker moved to portal overlay to avoid clipping in mobile menu.
+- Dashboard and transactions improvements:
+  - Goal-linked income is saved as goal contribution (without duplicating regular income).
+  - Goal contribution tags and cleaner parsing/display in recent activity and transactions.
+- Settings updates:
+  - Personal info + security merged into one panel.
+  - Password recovery via Supabase email flow.
+  - 50/30/20 block marked as "Coming Soon" with blur and disabled interaction.
+- Savings goals:
+  - Delete action fixed.
+  - Completed goals history added (local persistence).
+- Mobile navigation polish:
+  - Overflow fixes to prevent icon/animation bleed.
+  - Smoother and less aggressive tab transition animation.
+- Android APK icon update:
+  - Adaptive launcher icon with an "M".
+  - Day/night resources so icon colors switch automatically with phone theme.
+
+For full technical detail by file/module, see [CHANGELOG.md](CHANGELOG.md).

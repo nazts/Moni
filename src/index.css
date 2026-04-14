@@ -56,17 +56,31 @@
 
 /* ─── BASE ─────────────────────────────────────────────── */
 * {
+  box-sizing: border-box;
   scrollbar-width: thin;
   scrollbar-color: rgba(217,210,196,0.15) transparent;
 }
 
+html,
+body,
+#root {
+  width: 100%;
+  min-height: 100%;
+}
+
 body {
+  margin: 0;
   background-color: var(--bg);
   color: var(--text-primary);
   font-family: 'Inter', system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+h1, h2, h3, h4, p, label, a, button {
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 /* ─── TIPOGRAFÍA DE ENCABEZADOS ─────────────────────────── */
@@ -112,4 +126,124 @@ input[type="number"]::-webkit-outer-spin-button {
 input[type="number"] {
   -moz-appearance: textfield;
   appearance: textfield;
+}
+
+/* Theme switch: puddle + rain */
+.theme-ripple-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 12000;
+  overflow: hidden;
+}
+
+.theme-rain-tint {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  animation: theme-rain-tint 2400ms ease-out forwards;
+}
+
+.theme-rain-drop {
+  position: absolute;
+  border-radius: 58% 42% 56% 44% / 35% 35% 65% 65%;
+  transform: translate(-50%, var(--drop-start-y)) scaleY(0.9);
+  opacity: 0;
+  filter: blur(0.25px);
+  animation-name: theme-rain-fall;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+  will-change: transform, opacity;
+}
+
+.theme-rain-splash {
+  position: absolute;
+  border: 1.4px solid;
+  border-radius: 56% 44% 58% 42% / 46% 54% 46% 54%;
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.1);
+  filter: blur(0.2px);
+  animation: theme-rain-splash 660ms ease-out forwards;
+  will-change: transform, opacity;
+}
+
+.theme-rain-splash-dot {
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  border-radius: 9999px;
+  background: currentColor;
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.1);
+  box-shadow: -10px -8px 0 0 currentColor, 9px -7px 0 0 currentColor, -4px -12px 0 0 currentColor;
+  animation: theme-rain-splash-dots 640ms ease-out forwards;
+  will-change: transform, opacity;
+}
+
+@keyframes theme-rain-tint {
+  0% {
+    opacity: 0;
+  }
+  35% {
+    opacity: 0.06;
+  }
+  72% {
+    opacity: 0.12;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes theme-rain-fall {
+  0% {
+    transform: translate(-50%, var(--drop-start-y)) scaleY(0.85);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.22;
+  }
+  78% {
+    opacity: 0.24;
+  }
+  100% {
+    transform: translate(-50%, var(--drop-end-y)) scaleY(1.05);
+    opacity: 0;
+  }
+}
+
+@keyframes theme-rain-splash {
+  0% {
+    transform: translate(-50%, -50%) scale(0.12);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.36;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(2.35);
+    opacity: 0;
+  }
+}
+
+@keyframes theme-rain-splash-dots {
+  0% {
+    transform: translate(-50%, -50%) scale(0.2);
+    opacity: 0;
+  }
+  24% {
+    opacity: 0.35;
+  }
+  100% {
+    transform: translate(-50%, -18px) scale(1.15);
+    opacity: 0;
+  }
+}
+
+html.theme-transitioning,
+html.theme-transitioning body,
+html.theme-transitioning *,
+html.theme-transitioning *::before,
+html.theme-transitioning *::after {
+  transition-duration: 1050ms !important;
 }

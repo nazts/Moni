@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect, useRef } from 'react'
 import { Search, X, Check, Coins } from 'lucide-react'
+import { createPortal } from 'react-dom'
 
 const CURRENCIES = [
   { code: 'USD', name: 'Dólar', country: 'Estados Unidos', flag: '🇺🇸' },
@@ -59,6 +60,7 @@ const CURRENCIES = [
 export default function CurrencyPicker({ value, onChange }) {
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
+  const [mounted, setMounted] = useState(false)
   const inputRef = useRef(null)
   const overlayRef = useRef(null)
 
@@ -89,6 +91,10 @@ export default function CurrencyPicker({ value, onChange }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
+  useEffect(() => {
+    setMounted(true)
+  }, [])
+
   const select = (code) => {
     onChange(code)
     setOpen(false)
@@ -108,7 +114,7 @@ export default function CurrencyPicker({ value, onChange }) {
       </button>
 
       {/* Modal overlay */}
-      {open && (
+      {open && mounted && createPortal((
         <div
           ref={overlayRef}
           className="fixed inset-0 z-[100] flex items-center justify-center p-4"
@@ -204,7 +210,7 @@ export default function CurrencyPicker({ value, onChange }) {
             </div>
           </div>
         </div>
-      )}
+      ), document.body)}
     </>
   )
 }

@@ -20,6 +20,7 @@ export default function SavingsGoals() {
   const { mutate, isOnline } = useOfflineQueue()
   const [goals, setGoals] = useState([])
   const [loading, setLoading] = useState(true)
+  const [completedHistory, setCompletedHistory] = useState([])
   const [showAddGoal, setShowAddGoal] = useState(false)
   const [showContribute, setShowContribute] = useState(null)
   const [showEditGoal, setShowEditGoal] = useState(null)
@@ -32,11 +33,57 @@ export default function SavingsGoals() {
   const { confirmModal, requestConfirm } = useConfirm()
 
   const CACHE_KEY = `goals_${user?.id}`
+  const HISTORY_KEY = `goals_completed_history_${user?.id}`
+
+  const persistCompletedHistory = (updater) => {
+    setCompletedHistory((prev) => {
+      const next = typeof updater === 'function' ? updater(prev) : updater
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(next))
+      return next
+    })
+  }
+
+  const registerGoalCompleted = (goalLike, completedAt = new Date().toISOString()) => {
+    if (!goalLike?.id) return
+
+    const target = Number(goalLike.target_amount || 0)
+    const saved = Number(goalLike.current_amount || 0)
+    if (target <= 0 || saved < target) return
+
+    persistCompletedHistory((prev) => {
+      if (prev.some((item) => item.goal_id === goalLike.id)) return prev
+
+      const entry = {
+        id: `goal_done_${goalLike.id}`,
+        goal_id: goalLike.id,
+        name: goalLike.name || t('goal'),
+        description: goalLike.description || '',
+        target_amount: target,
+        saved_amount: saved,
+        completed_at: completedAt,
+      }
+
+      return [entry, ...prev].sort((a, b) => new Date(b.completed_at) - new Date(a.completed_at))
+    })
+  }
 
   async function fetchGoals() {
     const cached = localStorage.getItem(CACHE_KEY)
+    const cachedHistory = localStorage.getItem(HISTORY_KEY)
+
+    if (cachedHistory) {
+      try { setCompletedHistory(JSON.parse(cachedHistory)) } catch(e) {}
+    }
+
     if (cached) {
-      try { setGoals(JSON.parse(cached)); setLoading(false) } catch(e){}
+      try {
+        const parsedGoals = JSON.parse(cached)
+        setGoals(parsedGoals)
+        parsedGoals
+          .filter(g => Number(g.target_amount) > 0 && Number(g.current_amount) >= Number(g.target_amount))
+          .forEach(g => registerGoalCompleted(g, g.updated_at || g.created_at || new Date().toISOString()))
+        setLoading(false)
+      } catch(e){}
     } else setLoading(true)
 
     if (!isOnline) { setLoading(false); return }
@@ -45,6 +92,9 @@ export default function SavingsGoals() {
     if (data) {
       setGoals(data)
       localStorage.setItem(CACHE_KEY, JSON.stringify(data))
+      data
+        .filter(g => Number(g.target_amount) > 0 && Number(g.current_amount) >= Number(g.target_amount))
+        .forEach(g => registerGoalCompleted(g, g.updated_at || g.created_at || new Date().toISOString()))
     }
     setLoading(false)
   }
@@ -97,6 +147,7 @@ export default function SavingsGoals() {
     const goal = goals.find(g => g.id === showContribute)
     if (!goal) return
     setSubmitting(true)
+    const wasCompleted = Number(goal.target_amount) > 0 && Number(goal.current_amount) >= Number(goal.target_amount)
     const newAmount = Number(goal.current_amount) + convertToUSD(Number(contribution))
     
     // Optimistic update
@@ -108,7 +159,15 @@ export default function SavingsGoals() {
       await mutate('savings_goals', 'update', { current_amount: newAmount }, { column: 'id', value: goal.id })
     }
 
-    setAlert({ type: 'success', message: 'Contribution added!' })
+    const targetAmount = Number(goal.target_amount)
+    const nowCompleted = targetAmount > 0 && newAmount >= targetAmount
+    if (!wasCompleted && nowCompleted) {
+      registerGoalCompleted({ ...goal, current_amount: newAmount })
+      setAlert({ type: 'success', message: t('goal_completed_saved') || 'Meta cumplida guardada en historial' })
+    } else {
+      setAlert({ type: 'success', message: 'Contribution added!' })
+    }
+
     setShowContribute(null)
     setContribution('')
     setSubmitting(false)
@@ -128,6 +187,11 @@ export default function SavingsGoals() {
 
     if (!goal._local) {
         await mutate('savings_goals', 'update', { target_amount: newTarget }, { column: 'id', value: goal.id })
+    }
+
+    const nowCompleted = newTarget > 0 && Number(goal.current_amount) >= newTarget
+    if (nowCompleted) {
+      registerGoalCompleted({ ...goal, target_amount: newTarget })
     }
 
     setAlert({ type: 'success', message: t('saved_successfully') || 'Updated successfully' })
@@ -197,6 +261,32 @@ export default function SavingsGoals() {
         </div>
       )}
 
+      {completedHistory.length > 0 && (
+        <Card>
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="text-[14px] font-semibold text-[var(--text-primary)]">{t('completed_goals_history') || 'Historial de metas cumplidas'}</h2>
+            <span className="text-[11px] text-[var(--text-secondary)]">{completedHistory.length}</span>
+          </div>
+          <div className="space-y-2.5">
+            {completedHistory.map(item => (
+              <div key={item.id} className="p-3 rounded-[10px] border border-[var(--border)] bg-[var(--surface2)]">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-[13px] font-semibold text-[var(--text-primary)] truncate">{item.name}</p>
+                    {item.description && <p className="text-[11px] text-[var(--text-secondary)] truncate mt-0.5">{item.description}</p>}
+                  </div>
+                  <span className="text-[10px] px-2 py-1 rounded-full bg-green-500/15 text-green-500 border border-green-500/30">{t('completed') || 'Completada'}</span>
+                </div>
+                <div className="flex items-center justify-between mt-2 text-[11px] text-[var(--text-secondary)]">
+                  <span>{formatCurrency(item.saved_amount)} / {formatCurrency(item.target_amount)}</span>
+                  <span>{t('completed_on') || 'Completada'}: {new Date(item.completed_at).toLocaleDateString()}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
+
       {loading ? <LoadingSpinner /> : goals.length === 0 ? (
         <Card className="text-center py-12">
           <p className="text-[var(--text-secondary)]">{t('no_goals')}</p>
@@ -223,7 +313,7 @@ export default function SavingsGoals() {
                     <button onClick={() => { setShowEditGoal(goal.id); setEditAmount(convertFromUSD(goal.target_amount)) }} className="text-[var(--text-secondary)] hover:text-[var(--accent)] transition-colors p-1" title={t('edit')}>
                       <Edit2 size={15} />
                     </button>
-                    <button onClick={() => handleDelete(goal.id)} className="text-[var(--text-secondary)] hover:text-red-400 transition-colors p-1">
+                    <button onClick={() => handleDeleteGoal(goal.id)} className="text-[var(--text-secondary)] hover:text-red-400 transition-colors p-1">
                       <Trash2 size={15} />
                     </button>
                   </div>

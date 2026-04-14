@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { CheckCircle, XCircle, Info, X } from 'lucide-react'
 
 const icons = { success: CheckCircle, error: XCircle, info: Info }
@@ -7,7 +8,17 @@ const styles = {
   info: 'bg-blue-500/10 border-blue-500/30 text-blue-400',
 }
 
-export default function Alert({ type = 'info', message, onClose }) {
+export default function Alert({ type = 'info', message, onClose, autoCloseMs = 7000 }) {
+  useEffect(() => {
+    if (!message || !onClose || autoCloseMs <= 0) return undefined
+
+    const timer = setTimeout(() => {
+      onClose()
+    }, autoCloseMs)
+
+    return () => clearTimeout(timer)
+  }, [message, onClose, autoCloseMs])
+
   if (!message) return null
   const Icon = icons[type]
   return (

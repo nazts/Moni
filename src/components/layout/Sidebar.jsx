@@ -5,6 +5,7 @@ import { useSettings } from '../../context/SettingsContext'
 import { useTheme } from '../../context/ThemeContext'
 import { useTranslation } from 'react-i18next'
 import CurrencyPicker from '../ui/CurrencyPicker'
+import LanguagePicker from '../ui/LanguagePicker'
 
 export default function Sidebar({ open, onClose }) {
   const { user, profile, isAdmin, signOut } = useAuth()
@@ -53,21 +54,24 @@ export default function Sidebar({ open, onClose }) {
         style={{ background: 'var(--sidebar-bg)', borderRight: '1px solid var(--sidebar-border)' }}>
         
         {/* Premium Header Card */}
-        <div className="px-3 pt-6 pb-4">
-          <div className="p-3 bg-[rgba(247,225,192,0.05)] rounded-2xl border border-[rgba(247,225,192,0.05)] flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl flex items-center justify-center font-bold text-[18px] shadow-lg"
-              style={{ background: 'var(--sidebar-accent)', color: 'var(--sidebar-bg)' }}>M</div>
-            <div className="flex flex-col">
-              <span className="text-[18px] font-bold tracking-tight leading-none" style={{ color: 'var(--sidebar-text)' }}>Moni</span>
-              <span className="text-[10px] mt-1.5 font-bold uppercase tracking-widest opacity-60" style={{ color: 'var(--sidebar-accent)' }}>v0.2</span>
+        <div className="px-3 pt-4 pb-4">
+          <div className="flex items-start gap-2">
+            <div className="p-3 bg-[rgba(247,225,192,0.05)] rounded-2xl border border-[rgba(247,225,192,0.05)] flex items-center gap-3 flex-1 min-w-0">
+              <div className="w-10 h-10 rounded-xl flex items-center justify-center font-bold text-[18px] shadow-lg"
+                style={{ background: 'var(--sidebar-accent)', color: 'var(--sidebar-bg)' }}>M</div>
+              <div className="flex flex-col min-w-0">
+                <span className="text-[18px] font-bold tracking-tight leading-none" style={{ color: 'var(--sidebar-text)' }}>Moni</span>
+                <span className="text-[10px] mt-1.5 font-bold uppercase tracking-widest opacity-60" style={{ color: 'var(--sidebar-accent)' }}>v0.3</span>
+              </div>
             </div>
+
+            {/* Mobile close */}
+            <button onClick={onClose} className="lg:hidden w-8 h-8 rounded-lg flex items-center justify-center"
+              style={{ color: 'var(--sidebar-muted)' }}>
+              <X size={19} />
+            </button>
           </div>
         </div>
-
-        {/* Mobile close */}
-        <button onClick={onClose} className="lg:hidden absolute top-4 right-4" style={{ color: 'var(--sidebar-muted)' }}>
-          <X size={20} />
-        </button>
 
         {/* Main nav */}
         <div className="flex-1 overflow-y-auto">
@@ -76,7 +80,7 @@ export default function Sidebar({ open, onClose }) {
             <NavLink key={to} to={to} end={to === '/'} onClick={onClose}
               className={({ isActive }) => linkClass(isActive)}>
               <Icon size={16} className="opacity-80 flex-shrink-0" />
-              {label}
+              <span className="flex-1 min-w-0 truncate">{label}</span>
             </NavLink>
           ))}
 
@@ -85,7 +89,7 @@ export default function Sidebar({ open, onClose }) {
             <NavLink key={to} to={to} onClick={onClose}
               className={({ isActive }) => linkClass(isActive)}>
               <Icon size={16} className="opacity-80 flex-shrink-0" />
-              {label}
+              <span className="flex-1 min-w-0 truncate">{label}</span>
             </NavLink>
           ))}
 
@@ -95,7 +99,7 @@ export default function Sidebar({ open, onClose }) {
               <NavLink to={adminLink.to} onClick={onClose}
                 className={({ isActive }) => linkClass(isActive)}>
                 <adminLink.icon size={16} className="opacity-80 flex-shrink-0" />
-                {adminLink.label}
+                <span className="flex-1 min-w-0 truncate">{adminLink.label}</span>
               </NavLink>
             </>
           )}
@@ -105,12 +109,7 @@ export default function Sidebar({ open, onClose }) {
         <div className="px-4 py-3 space-y-2" style={{ borderTop: '1px solid var(--sidebar-border)' }}>
           <div className="flex items-center justify-between text-[12px]" style={{ color: 'var(--sidebar-muted)' }}>
             <span className="flex items-center gap-2"><Globe size={14} /> {t('language')}</span>
-            <select value={language} onChange={(e) => setLanguage(e.target.value)}
-              style={{ background: 'var(--sidebar-bg)', color: 'var(--sidebar-text)' }}
-              className="border-none text-[12px] cursor-pointer focus:outline-none">
-              <option value="en">English</option>
-              <option value="es">Español</option>
-            </select>
+            <LanguagePicker value={language} onChange={setLanguage} />
           </div>
           <div className="flex items-center justify-between text-[12px]" style={{ color: 'var(--sidebar-muted)' }}>
             <span className="flex items-center gap-2"><Coins size={14} /> {t('currency')}</span>
@@ -132,9 +131,6 @@ export default function Sidebar({ open, onClose }) {
                     const full = profile?.first_name ? `${profile.first_name} ${profile.last_name || ''}`.trim() : user?.email?.split('@')[0] || 'User';
                     return full.length > 20 ? full.substring(0, Math.ceil(full.length / 2)) + '...' : full;
                   })()}
-                </div>
-                <div className="text-[10px] uppercase tracking-wider font-semibold opacity-50" style={{ color: 'var(--sidebar-muted)' }}>
-                  {t('free_plan') || 'Plan Gratuito'}
                 </div>
               </div>
             </div>
