@@ -137,5 +137,8 @@ supabase/
 - Android APK icon update:
   - Adaptive launcher icon with an "M".
   - Day/night resources so icon colors switch automatically with phone theme.
+- Android install/upgrade behavior:
+  - Installing a newer APK will update the existing app automatically (no uninstall required).
+  - Requirement: keep the same `applicationId` and increase `versionCode` on each release.
 
 For full technical detail by file/module, see [CHANGELOG.md](CHANGELOG.md).
