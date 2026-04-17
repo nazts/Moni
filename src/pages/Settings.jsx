@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import { useTheme } from '../context/ThemeContext'
@@ -8,7 +9,7 @@ import Card from '../components/ui/Card'
 import Button from '../components/ui/Button'
 import Alert from '../components/ui/Alert'
 import LoadingSpinner from '../components/ui/LoadingSpinner'
-import { User, Lock, Palette, LogOut, ChevronRight, Mail, ShieldCheck, FileDown } from 'lucide-react'
+import { User, Lock, Palette, LogOut, ChevronRight, Mail, ShieldCheck, FileDown, Wallet, BellRing, Trash2, CheckCircle2, Circle } from 'lucide-react'
 import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import Input from '../components/ui/Input'
@@ -40,6 +41,27 @@ export default function Settings() {
   const [updatingPassword, setUpdatingPassword] = useState(false)
   const [recoveringPassword, setRecoveringPassword] = useState(false)
   const budgetRuleComingSoon = true
+  const monthlyBudgetsComingSoon = true
+
+  const [monthlyBudgets, setMonthlyBudgets] = useState([])
+  const [budgetTransactions, setBudgetTransactions] = useState([])
+  const [budgetForm, setBudgetForm] = useState({ category: '', limit_amount: '', month: new Date().toISOString().slice(0, 7) })
+  const [savingBudget, setSavingBudget] = useState(false)
+
+  const [paymentReminders, setPaymentReminders] = useState([])
+  const year = new Date().getFullYear()
+
+  const budgetCategories = [
+    t('cat_food'),
+    t('cat_housing'),
+    t('cat_transport'),
+    t('cat_entertainment'),
+    t('cat_health'),
+    t('cat_education'),
+    t('cat_shopping'),
+    t('cat_utilities'),
+    t('cat_other')
+  ]
 
   useEffect(() => {
     if (profile) {
@@ -51,8 +73,29 @@ export default function Settings() {
   }, [profile])
 
   async function fetchRule() {
-    const { data } = await supabase.from('savings_rule').select('*').eq('user_id', user.id).single()
+    const monthAgo = new Date()
+    monthAgo.setMonth(monthAgo.getMonth() - 12)
+    const monthAgoISO = monthAgo.toISOString().split('T')[0]
+
+    const [ruleRes, budgetsRes, remindersRes, txRes] = await Promise.all([
+      supabase.from('savings_rule').select('*').eq('user_id', user.id).single(),
+      supabase.from('monthly_budgets').select('*').eq('user_id', user.id).order('month_start', { ascending: false }),
+      supabase.from('payment_reminders').select('*').eq('user_id', user.id).order('due_date', { ascending: true }),
+      supabase
+        .from('transactions')
+        .select('category, amount, date, type')
+        .eq('user_id', user.id)
+        .eq('type', 'expense')
+        .gte('date', monthAgoISO)
+    ])
+
+    const data = ruleRes.data
     if (data) setRule({ necessities_pct: data.necessities_pct, wants_pct: data.wants_pct, savings_pct: data.savings_pct })
+
+    setMonthlyBudgets(budgetsRes.data || [])
+    setPaymentReminders(remindersRes.data || [])
+    setBudgetTransactions(txRes.data || [])
+
     setLoading(false)
   }
 
@@ -67,7 +110,6 @@ export default function Settings() {
     const { error } = await updateProfile({
       first_name: profileForm.firstName,
       last_name: profileForm.lastName,
-      updated_at: new Date().toISOString()
     })
     if (error) setAlert({ type: 'error', message: error.message })
     else setAlert({ type: 'success', message: t('profile_updated') || 'Perfil actualizado correctamente.' })
@@ -123,6 +165,92 @@ export default function Settings() {
     if (error) setAlert({ type: 'error', message: error.message })
     else setAlert({ type: 'success', message: 'Settings saved!' })
     setSaving(false)
+  }
+
+  const budgetSpentByMonthCategory = budgetTransactions.reduce((acc, tx) => {
+    const monthKey = String(tx.date).slice(0, 7)
+    const key = `${monthKey}::${tx.category}`
+    acc[key] = (acc[key] || 0) + Number(tx.amount || 0)
+    return acc
+  }, {})
+
+  const handleSaveMonthlyBudget = async (e) => {
+    e.preventDefault()
+    const category = budgetForm.category
+    const limitAmount = Number(budgetForm.limit_amount)
+    if (!category || !limitAmount || limitAmount <= 0 || !budgetForm.month) {
+      setAlert({ type: 'error', message: t('complete_required_fields') || 'Completa los campos requeridos.' })
+      return
+    }
+
+    setSavingBudget(true)
+
+    const monthStart = `${budgetForm.month}-01`
+    const { data: existing } = await supabase
+      .from('monthly_budgets')
+      .select('id')
+      .eq('user_id', user.id)
+      .eq('category', category)
+      .eq('month_start', monthStart)
+      .maybeSingle()
+
+    let error
+    if (existing?.id) {
+      ({ error } = await supabase
+        .from('monthly_budgets')
+        .update({ limit_amount: limitAmount, updated_at: new Date().toISOString() })
+        .eq('id', existing.id))
+    } else {
+      ({ error } = await supabase.from('monthly_budgets').insert({
+        user_id: user.id,
+        category,
+        limit_amount: limitAmount,
+        month_start: monthStart
+      }))
+    }
+
+    if (error) {
+      setAlert({ type: 'error', message: error.message })
+    } else {
+      setAlert({ type: 'success', message: t('monthly_budget_saved') || 'Presupuesto mensual guardado.' })
+      setBudgetForm({ category: '', limit_amount: '', month: new Date().toISOString().slice(0, 7) })
+      fetchRule()
+    }
+
+    setSavingBudget(false)
+  }
+
+  const handleDeleteMonthlyBudget = async (id) => {
+    const { error } = await supabase.from('monthly_budgets').delete().eq('id', id)
+    if (error) setAlert({ type: 'error', message: error.message })
+    else {
+      setMonthlyBudgets(prev => prev.filter((b) => b.id !== id))
+      setAlert({ type: 'success', message: t('monthly_budget_deleted') || 'Presupuesto eliminado.' })
+    }
+  }
+
+  const handleToggleReminderDone = async (reminder) => {
+    const nextDone = !reminder.is_done
+    const { error } = await supabase
+      .from('payment_reminders')
+      .update({ is_done: nextDone, updated_at: new Date().toISOString() })
+      .eq('id', reminder.id)
+
+    if (error) {
+      setAlert({ type: 'error', message: error.message })
+      return
+    }
+
+    setPaymentReminders(prev => prev.map((r) => r.id === reminder.id ? { ...r, is_done: nextDone } : r))
+  }
+
+  const handleDeleteReminder = async (id) => {
+    const { error } = await supabase.from('payment_reminders').delete().eq('id', id)
+    if (error) setAlert({ type: 'error', message: error.message })
+    else {
+      setPaymentReminders(prev => prev.filter((r) => r.id !== id))
+      setAlert({ type: 'success', message: t('reminder_deleted') || 'Recordatorio eliminado.' })
+    }
   }
 
   const handleExportPDF = async () => {
@@ -337,7 +465,7 @@ export default function Settings() {
             <div>
               <p className="text-[14px] font-semibold text-[var(--text-primary)]">{profile?.first_name} {profile?.last_name}</p>
               <div className="flex items-center gap-1.5 text-[12px] text-[var(--text-secondary)]">
-                <Mail size={12} /> {user?.email}
+                <Mail size={12} strokeWidth={1.6} /> {user?.email}
               </div>
             </div>
           </div>
@@ -388,10 +516,10 @@ export default function Settings() {
             </div>
             <div className="flex flex-col sm:flex-row gap-2.5">
               <Button type="submit" loading={updatingPassword} variant="secondary" className="w-full sm:w-auto whitespace-nowrap">
-                <ShieldCheck size={16} className="mr-2" /> {t('update_password') || 'Actualizar Contraseña'}
+                <ShieldCheck size={16} strokeWidth={1.6} className="mr-2" /> {t('update_password') || 'Actualizar Contraseña'}
               </Button>
               <Button type="button" onClick={handleRecoverPassword} loading={recoveringPassword} variant="ghost" className="w-full sm:w-auto whitespace-nowrap">
-                <Mail size={16} className="mr-2" /> {t('recover_password') || 'Recuperar contraseña'}
+                <Mail size={16} strokeWidth={1.6} className="mr-2" /> {t('recover_password') || 'Recuperar contraseña'}
               </Button>
             </div>
           </form>
@@ -515,6 +643,168 @@ export default function Settings() {
         </div>
       </Card>
 
+      <Card className="relative overflow-hidden">
+        {monthlyBudgetsComingSoon && (
+          <div className="absolute top-3 right-3 z-10 px-2.5 py-1 rounded-full text-[11px] font-semibold uppercase tracking-[0.8px] bg-[var(--accent)] text-white shadow-sm">
+            Proximamente
+          </div>
+        )}
+        {monthlyBudgetsComingSoon && (
+          <div
+            className="absolute inset-0 z-[9] pointer-events-auto backdrop-blur-[3px]"
+            style={{ background: 'var(--surface)', opacity: 0.58 }}
+          />
+        )}
+        <div className={monthlyBudgetsComingSoon ? 'pointer-events-none select-none blur-[7px] opacity-25' : ''}>
+        <div className="flex items-center gap-2.5 mb-5">
+          <div className="w-8 h-8 rounded-lg bg-[#34c759] flex items-center justify-center text-white">
+            <Wallet size={18} strokeWidth={1.6} />
+          </div>
+          <h2 className="text-[16px] font-semibold text-[var(--text-primary)]">{t('monthly_budgets') || 'Presupuestos mensuales'}</h2>
+        </div>
+
+        <form onSubmit={handleSaveMonthlyBudget} className="grid grid-cols-1 sm:grid-cols-4 gap-3 mb-4">
+          <div className="sm:col-span-2">
+            <label className="text-[11px] text-[var(--text-secondary)] uppercase tracking-[1px] mb-1.5 block">{t('category')}</label>
+            <select
+              className="action-input w-full px-3.5 py-2.5 text-[14px] outline-none"
+              value={budgetForm.category}
+              disabled={monthlyBudgetsComingSoon}
+              onChange={(e) => setBudgetForm((prev) => ({ ...prev, category: e.target.value }))}
+            >
+              <option value="">{t('select_category')}</option>
+              {budgetCategories.map((cat) => (
+                <option key={cat} value={cat}>{cat}</option>
+              ))}
+            </select>
+          </div>
+
+          <Input
+            label={t('budget_limit') || 'Limite'}
+            type="number"
+            min="0.01"
+            step="0.01"
+            placeholder="0.00"
+            value={budgetForm.limit_amount}
+            disabled={monthlyBudgetsComingSoon}
+            onChange={(e) => setBudgetForm((prev) => ({ ...prev, limit_amount: e.target.value }))}
+          />
+
+          <Input
+            label={t('month') || 'Mes'}
+            type="month"
+            value={budgetForm.month}
+            disabled={monthlyBudgetsComingSoon}
+            onChange={(e) => setBudgetForm((prev) => ({ ...prev, month: e.target.value }))}
+          />
+
+          <div className="sm:col-span-4">
+            <Button type="submit" className="w-full sm:w-auto" loading={savingBudget} disabled={monthlyBudgetsComingSoon}>
+              {t('save_monthly_budget') || 'Guardar presupuesto'}
+            </Button>
+          </div>
+        </form>
+
+        {monthlyBudgets.length === 0 ? (
+          <p className="text-[13px] text-[var(--text-secondary)]">{t('no_monthly_budgets') || 'No hay presupuestos configurados.'}</p>
+        ) : (
+          <div className="space-y-2">
+            {monthlyBudgets.map((budget) => {
+              const monthKey = String(budget.month_start || '').slice(0, 7)
+              const spent = Number(budgetSpentByMonthCategory[`${monthKey}::${budget.category}`] || 0)
+              const limit = Number(budget.limit_amount || 0)
+              const progress = limit > 0 ? Math.min((spent / limit) * 100, 100) : 0
+              const isExceeded = spent > limit
+
+              return (
+                <div key={budget.id} className="p-3 rounded-[12px] border border-[var(--border)] bg-[var(--surface2)]">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="text-[14px] font-semibold text-[var(--text-primary)]">{budget.category}</p>
+                      <p className="text-[12px] text-[var(--text-secondary)]">{monthKey}</p>
+                    </div>
+                    <button onClick={() => handleDeleteMonthlyBudget(budget.id)} className="text-[var(--text-secondary)] hover:text-[var(--red)] transition-colors p-1" type="button">
+                      <Trash2 size={15} strokeWidth={1.6} />
+                    </button>
+                  </div>
+
+                  <div className="mt-2 flex items-center justify-between text-[12px]">
+                    <span className="text-[var(--text-secondary)]">{t('spent') || 'Gastado'}: {formatCurrency(spent)}</span>
+                    <span className={isExceeded ? 'text-[var(--red)] font-semibold' : 'text-[var(--text-primary)]'}>{t('budget_limit') || 'Limite'}: {formatCurrency(limit)}</span>
+                  </div>
+
+                  <div className="h-2 rounded-full bg-[var(--surface)] border border-[var(--border)] overflow-hidden mt-2">
+                    <div className={`h-full rounded-full transition-all duration-300 ${isExceeded ? 'bg-[var(--red)]' : 'bg-[var(--green)]'}`} style={{ width: `${progress}%` }} />
+                  </div>
+
+                  {isExceeded && (
+                    <p className="text-[11px] text-[var(--red)] mt-2">{t('budget_exceeded') || 'Superaste el limite mensual de esta categoria.'}</p>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        )}
+        </div>
+      </Card>
+
+      <Card>
+        <div className="flex items-center gap-2.5 mb-5">
+          <div className="w-8 h-8 rounded-lg bg-[#f59e0b] flex items-center justify-center text-white">
+            <BellRing size={18} strokeWidth={1.6} />
+          </div>
+          <h2 className="text-[16px] font-semibold text-[var(--text-primary)]">{t('payment_reminders') || 'Recordatorios de pago'}</h2>
+        </div>
+        <div className="mb-4 p-3 rounded-[12px] border border-[var(--border)] bg-[var(--surface2)]">
+          <p className="text-[13px] text-[var(--text-secondary)]">
+            {t('cutoff_registration_moved') || 'Los recordatorios de pago ahora se gestionan desde Cuentas.'}
+          </p>
+          <Link to="/accounts" className="inline-flex mt-3">
+            <Button type="button" variant="secondary" className="w-full sm:w-auto">
+              {t('go_to_accounts') || 'Ir a Cuentas'}
+            </Button>
+          </Link>
+        </div>
+
+        {paymentReminders.length === 0 ? (
+          <p className="text-[13px] text-[var(--text-secondary)]">{t('no_payment_reminders') || 'No hay recordatorios activos.'}</p>
+        ) : (
+          <div className="space-y-2">
+            {paymentReminders.map((reminder) => {
+              const dueDate = new Date(`${reminder.due_date}T00:00:00`)
+              const notifyDate = new Date(dueDate)
+              notifyDate.setDate(notifyDate.getDate() - Number(reminder.remind_days_before || 0))
+              const isDueSoon = new Date() >= notifyDate && !reminder.is_done
+
+              return (
+                <div key={reminder.id} className={`p-3 rounded-[12px] border ${isDueSoon ? 'border-[var(--accent)]' : 'border-[var(--border)]'} bg-[var(--surface2)]`}>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className={`text-[14px] font-semibold ${reminder.is_done ? 'line-through text-[var(--text-secondary)]' : 'text-[var(--text-primary)]'}`}>{reminder.title}</p>
+                      <p className="text-[12px] text-[var(--text-secondary)]">{reminder.kind === 'credit_card' ? (t('credit_card_cutoff') || 'Corte de tarjeta') : (t('debt_due_person') || 'Deuda con persona')} · {new Date(reminder.due_date).toLocaleDateString()}</p>
+                      {reminder.notes && <p className="text-[12px] text-[var(--text-secondary)] mt-0.5">{reminder.notes}</p>}
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      <button type="button" onClick={() => handleToggleReminderDone(reminder)} className="text-[var(--text-secondary)] hover:text-[var(--green)] transition-colors p-1">
+                          {reminder.is_done ? <CheckCircle2 size={16} strokeWidth={1.6} /> : <Circle size={16} strokeWidth={1.6} />}
+                      </button>
+                      <button type="button" onClick={() => handleDeleteReminder(reminder.id)} className="text-[var(--text-secondary)] hover:text-[var(--red)] transition-colors p-1">
+                          <Trash2 size={15} strokeWidth={1.6} />
+                      </button>
+                    </div>
+                  </div>
+
+                  {isDueSoon && (
+                    <p className="text-[11px] text-[var(--accent)] mt-2">{t('due_soon') || 'Recordatorio activo: pago proximo.'}</p>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </Card>
+
       <Card>
         <div className="flex items-center gap-2.5 mb-5">
           <div className="w-8 h-8 rounded-lg bg-[var(--text-secondary)] flex items-center justify-center text-white">
@@ -529,6 +819,12 @@ export default function Settings() {
           <FileDown size={16} className="mr-2" /> {t('export_pdf_button') || 'Exportar Reporte Mensual'}
         </Button>
       </Card>
+
+      <div className="sm:hidden pt-2 pb-3">
+        <p className="text-center text-[11px] text-[var(--text-secondary)] opacity-80">
+          {`© ${year} Nazt. Todos los derechos reservados.`}
+        </p>
+      </div>
     </div>
   )
 }

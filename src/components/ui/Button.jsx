@@ -1,10 +1,10 @@
 export default function Button({ children, variant = 'primary', size = 'md', className = '', disabled, loading, ...props }) {
-  const base = 'inline-flex items-center justify-center font-medium rounded-[10px] transition-all duration-150 focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed'
+  const base = 'inline-flex shrink-0 items-center justify-center whitespace-nowrap font-medium rounded-[14px] transition-all duration-200 focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.99]'
   const variants = {
-    primary: 'bg-[var(--accent)] hover:opacity-90 text-[var(--accent-fg)] font-semibold',
-    secondary: 'border border-[var(--border)] text-[var(--text-primary)] hover:bg-[var(--surface2)]',
-    danger: 'bg-[var(--red)] hover:opacity-90 text-white font-semibold',
-    ghost: 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface2)]',
+    primary: 'bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-fg)] font-semibold shadow-[0_16px_28px_-20px_rgba(0,0,0,0.8)]',
+    secondary: 'border border-[var(--border)] text-[var(--text-primary)] bg-[color-mix(in_srgb,var(--surface2)_88%,transparent)] hover:border-[var(--text-secondary)] hover:bg-[var(--surface2)]',
+    danger: 'bg-[var(--red)] hover:opacity-90 text-white font-semibold shadow-[0_14px_24px_-18px_rgba(0,0,0,0.35)]',
+    ghost: 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface2)]/80',
   }
   const sizes = {
     sm: 'px-3 py-1.5 text-[13px]',

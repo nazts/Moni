@@ -1,4 +1,5 @@
 import { Fragment, createContext, useContext, useEffect, useRef, useState } from 'react'
+import { supabase } from '../lib/supabase'
 
 const ThemeContext = createContext()
 const THEME_WASH_MS = 2400
@@ -33,10 +34,87 @@ export function ThemeProvider({ children }) {
   const [ripple, setRipple] = useState(null)
   const switchTimerRef = useRef(null)
   const clearTimerRef = useRef(null)
+  const remoteReadyRef = useRef(false)
+
+  const mergeRemoteThemePreference = async (nextTheme) => {
+    try {
+      const { data: authData } = await supabase.auth.getUser()
+      const userId = authData?.user?.id
+      if (!userId) return
+
+      const { data: profileData } = await supabase
+        .from('profiles')
+        .select('financial_profile')
+        .eq('id', userId)
+        .single()
+
+      const currentFinancialProfile = profileData?.financial_profile && typeof profileData.financial_profile === 'object'
+        ? profileData.financial_profile
+        : {}
+
+      await supabase
+        .from('profiles')
+        .update({
+          financial_profile: {
+            ...currentFinancialProfile,
+            app_preferences: {
+              ...(currentFinancialProfile.app_preferences || {}),
+              theme: nextTheme,
+            },
+          },
+        })
+        .eq('id', userId)
+    } catch {
+      // Keep local-only behavior when offline.
+    }
+  }
+
+  useEffect(() => {
+    let mounted = true
+
+    async function loadRemoteTheme() {
+      try {
+        const { data: authData } = await supabase.auth.getUser()
+        const userId = authData?.user?.id
+        if (!userId) return
+
+        const { data: profileData } = await supabase
+          .from('profiles')
+          .select('financial_profile')
+          .eq('id', userId)
+          .single()
+
+        const remoteTheme = profileData?.financial_profile?.app_preferences?.theme
+        if (mounted && (remoteTheme === 'dark' || remoteTheme === 'light')) {
+          setTheme(remoteTheme)
+        }
+      } catch {
+        // Keep current local theme.
+      } finally {
+        if (mounted) remoteReadyRef.current = true
+      }
+    }
+
+    const handleThemeSync = (event) => {
+      const nextTheme = event?.detail?.theme
+      if (nextTheme === 'dark' || nextTheme === 'light') setTheme(nextTheme)
+    }
+
+    loadRemoteTheme()
+    window.addEventListener('moni-theme-sync', handleThemeSync)
+    return () => {
+      mounted = false
+      window.removeEventListener('moni-theme-sync', handleThemeSync)
+    }
+  }, [])
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark')
     localStorage.setItem('theme', theme)
+
+    if (remoteReadyRef.current) {
+      mergeRemoteThemePreference(theme)
+    }
   }, [theme])
 
   useEffect(() => {

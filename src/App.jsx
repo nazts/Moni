@@ -13,6 +13,7 @@ import LoadingSpinner from './components/ui/LoadingSpinner'
 const Login = lazy(() => import('./pages/Auth/Login'))
 const Register = lazy(() => import('./pages/Auth/Register'))
 const Dashboard = lazy(() => import('./pages/Dashboard'))
+const Accounts = lazy(() => import('./pages/Accounts'))
 const Transactions = lazy(() => import('./pages/Transactions'))
 const SavingsGoals = lazy(() => import('./pages/SavingsGoals'))
 const Debts = lazy(() => import('./pages/Debts'))
@@ -52,6 +53,7 @@ function AppRoutes() {
           <Route path="/login" element={<PublicRoute><Login /></PublicRoute>} />
           <Route path="/register" element={<PublicRoute><Register /></PublicRoute>} />
           <Route path="/" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+          <Route path="/accounts" element={<ProtectedRoute><Accounts /></ProtectedRoute>} />
           <Route path="/transactions" element={<ProtectedRoute><Transactions /></ProtectedRoute>} />
           <Route path="/savings" element={<ProtectedRoute><SavingsGoals /></ProtectedRoute>} />
           <Route path="/debts" element={<ProtectedRoute><Debts /></ProtectedRoute>} />

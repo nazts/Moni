@@ -1,5 +1,6 @@
-import React, { createContext, useContext, useState, useEffect } from 'react'
+import React, { createContext, useContext, useState, useEffect, useRef } from 'react'
 import i18n from '../i18n'
+import { supabase } from '../lib/supabase'
 
 const SettingsContext = createContext({})
 
@@ -12,6 +13,78 @@ export function SettingsProvider({ children }) {
   
   const initialRates = JSON.parse(localStorage.getItem('moni_rates')) || { USD: 1, EUR: 0.92, GBP: 0.79, MXN: 17.05, COP: 3900, DOP: 58.5 }
   const [exchangeRates, setExchangeRates] = useState(initialRates)
+  const remoteReadyRef = useRef(false)
+
+  const mergeRemotePreferences = async (partialPreferences) => {
+    try {
+      const { data: authData } = await supabase.auth.getUser()
+      const userId = authData?.user?.id
+      if (!userId) return
+
+      const { data: profileData } = await supabase
+        .from('profiles')
+        .select('financial_profile')
+        .eq('id', userId)
+        .single()
+
+      const currentFinancialProfile = profileData?.financial_profile && typeof profileData.financial_profile === 'object'
+        ? profileData.financial_profile
+        : {}
+
+      const appPreferences = {
+        ...(currentFinancialProfile.app_preferences || {}),
+        ...partialPreferences,
+      }
+
+      await supabase
+        .from('profiles')
+        .update({
+          financial_profile: {
+            ...currentFinancialProfile,
+            app_preferences: appPreferences,
+          },
+        })
+        .eq('id', userId)
+    } catch {
+      // Silent fallback to local preferences when offline/unavailable.
+    }
+  }
+
+  useEffect(() => {
+    let mounted = true
+
+    async function loadRemotePreferences() {
+      try {
+        const { data: authData } = await supabase.auth.getUser()
+        const userId = authData?.user?.id
+        if (!userId) return
+
+        const { data: profileData } = await supabase
+          .from('profiles')
+          .select('financial_profile')
+          .eq('id', userId)
+          .single()
+
+        const appPreferences = profileData?.financial_profile?.app_preferences || {}
+        if (!mounted) return
+
+        if (appPreferences.language) setLanguage(appPreferences.language)
+        if (appPreferences.currency) setCurrency(appPreferences.currency)
+
+        if (appPreferences.theme) {
+          localStorage.setItem('theme', appPreferences.theme)
+          window.dispatchEvent(new CustomEvent('moni-theme-sync', { detail: { theme: appPreferences.theme } }))
+        }
+      } catch {
+        // Keep local preferences when remote profile is unavailable.
+      } finally {
+        if (mounted) remoteReadyRef.current = true
+      }
+    }
+
+    loadRemotePreferences()
+    return () => { mounted = false }
+  }, [])
 
   // Initialize translation engine
   useEffect(() => {
@@ -39,6 +112,16 @@ export function SettingsProvider({ children }) {
   useEffect(() => {
     localStorage.setItem('app_curr', currency)
   }, [currency])
+
+  useEffect(() => {
+    if (!remoteReadyRef.current) return
+
+    const timeoutId = setTimeout(() => {
+      mergeRemotePreferences({ language, currency })
+    }, 350)
+
+    return () => clearTimeout(timeoutId)
+  }, [language, currency])
 
   /**
    * Converts a USD amount to the user's selected currency.

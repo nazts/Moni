@@ -115,30 +115,23 @@ supabase/
 
 - Full change history for the current release: [CHANGELOG.md](CHANGELOG.md)
 
-## 🆕 Recent Updates (v0.3)
+## 🆕 Recent Updates (v0.4)
 
-- Mobile UI rebalanced for consistent sizing across cards, buttons, inputs, modals, and navigation.
-- Floating pickers added in sidebar:
-  - Custom language picker (replaces native select).
-  - Currency picker moved to portal overlay to avoid clipping in mobile menu.
-- Dashboard and transactions improvements:
-  - Goal-linked income is saved as goal contribution (without duplicating regular income).
-  - Goal contribution tags and cleaner parsing/display in recent activity and transactions.
-- Settings updates:
-  - Personal info + security merged into one panel.
-  - Password recovery via Supabase email flow.
-  - 50/30/20 block marked as "Coming Soon" with blur and disabled interaction.
-- Savings goals:
-  - Delete action fixed.
-  - Completed goals history added (local persistence).
-- Mobile navigation polish:
-  - Overflow fixes to prevent icon/animation bleed.
-  - Smoother and less aggressive tab transition animation.
-- Android APK icon update:
-  - Adaptive launcher icon with an "M".
-  - Day/night resources so icon colors switch automatically with phone theme.
-- Android install/upgrade behavior:
-  - Installing a newer APK will update the existing app automatically (no uninstall required).
-  - Requirement: keep the same `applicationId` and increase `versionCode` on each release.
+- Unified visual system for financial actions:
+  - Consistent styling for transaction, debt, savings goal, account, and settings action forms.
+  - Refined modal/input/button/card styles to match the active theme.
+- Dashboard stability improvements:
+  - Repaired malformed dashboard module that caused dynamic import and parse failures.
+  - Kept quick action flow compatible with current transaction and reminders behavior.
+- Version alignment for release:
+  - Web app version updated to `0.4.0`.
+  - Android version updated to `versionCode 4` and `versionName 0.4`.
+  - In-app visible badge updated to `v0.4`.
+- Android install/upgrade behavior maintained:
+  - New APK installs as an update over existing app (no uninstall required).
+  - Requirement preserved: same `applicationId`, incremented `versionCode`.
+- Documentation refresh:
+  - Changelog expanded with complete v0.4 release notes.
+  - README synchronized with the new version baseline.
 
 For full technical detail by file/module, see [CHANGELOG.md](CHANGELOG.md).

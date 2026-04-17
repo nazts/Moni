@@ -11,47 +11,47 @@
 ──────────────────────────────────────────────────────────── */
 
 :root {
-  /* ── MODO CLARO (Image Palette: Minimalist B&W) ─────────────────────── */
-  --bg:            #F4F5F8;   /* Light gray-blue background */
-  --surface:       #FFFFFF;   /* Pure white cards */
-  --surface2:      #F0F1F4;   /* Secondary backgrounds */
-  --text-primary:  #1A1A1C;   /* Deep charcoal */
-  --text-secondary:#8E8E93;   /* Mid-grey text */
-  --border:        rgba(0,0,0,0.05); /* Very subtle borders */
-  --accent:        #1A1A1C;   /* Solid black accents */
-  --accent-fg:     #FFFFFF;   /* Foreground contrasting accent */
-  --accent-hover:  #333336;   /* Dark grey hover */
-  --sidebar-bg:    #FFFFFF;   /* Sidebar matches cards */
-  --sidebar-text:  #1A1A1C;
-  --sidebar-muted: #8E8E93;
-  --sidebar-accent:#1A1A1C;   /* Black active accents */
-  --sidebar-border:rgba(0,0,0,0.05);
+  /* ── MODO CLARO (soft glass) ─────────────────────── */
+  --bg:            #EFF1F6;
+  --surface:       #FFFFFF;
+  --surface2:      #F5F6FA;
+  --text-primary:  #181B22;
+  --text-secondary:#7D8494;
+  --border:        rgba(24,27,34,0.08);
+  --accent:        #242A36;
+  --accent-fg:     #FFFFFF;
+  --accent-hover:  #31394A;
+  --sidebar-bg:    #FFFFFF;
+  --sidebar-text:  #181B22;
+  --sidebar-muted: #7D8494;
+  --sidebar-accent:#242A36;
+  --sidebar-border:rgba(24,27,34,0.08);
   --green:  #34C759;
   --red:    #FF3B30;
   --blue:   #007AFF;
-  --pink:   #F0F1F4;
+  --pink:   #F5F6FA;
 }
 
 .dark {
-  /* ── MODO OSCURO (Minimalist Inverse) ────────────────────── */
-  --bg:            #121214;   /* Deep black-grey */
-  --surface:       #1C1C1E;   /* Elevated dark grey */
-  --surface2:      #2C2C2E;   /* Lighter dark grey */
-  --text-primary:  #FFFFFF;   /* Pure white text */
-  --text-secondary:#8E8E93;   /* Muted grey */
-  --border:        rgba(255,255,255,0.08);
-  --accent:        #FFFFFF;   /* White accents on dark mode */
-  --accent-fg:     #1A1A1C;   /* Black text inside white button */
-  --accent-hover:  #E5E5EA;   
-  --sidebar-bg:    #1C1C1E;
-  --sidebar-text:  #FFFFFF;
-  --sidebar-muted: #8E8E93;
-  --sidebar-accent:#FFFFFF;
+  /* ── MODO OSCURO (dashboard premium) ────────────────────── */
+  --bg:            #111319;
+  --surface:       #191C24;
+  --surface2:      #212532;
+  --text-primary:  #F4F7FF;
+  --text-secondary:#97A0B6;
+  --border:        rgba(255,255,255,0.09);
+  --accent:        #F4F7FF;
+  --accent-fg:     #161922;
+  --accent-hover:  #D9DFED;
+  --sidebar-bg:    #151922;
+  --sidebar-text:  #F4F7FF;
+  --sidebar-muted: #97A0B6;
+  --sidebar-accent:#F4F7FF;
   --sidebar-border:rgba(255,255,255,0.08);
-  --green:  #32D74B;
-  --red:    #FF453A;
-  --blue:   #0A84FF;
-  --pink:   #2C2C2E;
+  --green:  #67E18D;
+  --red:    #FF6D6D;
+  --blue:   #73B7FF;
+  --pink:   #262B39;
 }
 
 /* ─── BASE ─────────────────────────────────────────────── */
@@ -70,7 +70,10 @@ body,
 
 body {
   margin: 0;
-  background-color: var(--bg);
+  background:
+    radial-gradient(1100px 520px at 14% -12%, color-mix(in srgb, var(--blue) 12%, transparent), transparent 60%),
+    radial-gradient(900px 460px at 96% -20%, color-mix(in srgb, var(--green) 9%, transparent), transparent 65%),
+    var(--bg);
   color: var(--text-primary);
   font-family: 'Inter', system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
@@ -86,7 +89,7 @@ h1, h2, h3, h4, p, label, a, button {
 /* ─── TIPOGRAFÍA DE ENCABEZADOS ─────────────────────────── */
 .page-heading {
   font-family: 'Playfair Display', Georgia, serif;
-  font-size: 1.75rem;       /* 28px */
+  font-size: 1.92rem;
   font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1.2;
@@ -114,7 +117,73 @@ h1, h2, h3, h4, p, label, a, button {
 
 /* Transiciones suaves en todos los elementos temáticos */
 *, *::before, *::after {
-  transition: background-color 0.2s ease, border-color 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+/* global panel feel */
+.glass-surface {
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--border);
+  box-shadow: 0 20px 36px -30px rgba(0,0,0,0.55);
+}
+
+.action-shell {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--surface) 96%, transparent), var(--surface));
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  box-shadow: 0 24px 48px -38px rgba(0,0,0,0.55);
+}
+
+.action-shell-soft {
+  background: color-mix(in srgb, var(--surface2) 86%, transparent);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+}
+
+.action-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface2) 90%, transparent);
+  color: var(--text-secondary);
+  font-size: 0.72rem;
+  line-height: 1;
+}
+
+.action-segment {
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface2) 88%, transparent);
+  color: var(--text-secondary);
+  border-radius: 999px;
+  transition: all 0.2s ease;
+}
+
+.action-segment[data-active='true'] {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--text-primary);
+}
+
+.action-input {
+  background: color-mix(in srgb, var(--surface2) 92%, transparent);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  color: var(--text-primary);
+}
+
+.action-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--blue) 14%, transparent);
+}
+
+.action-helper {
+  color: var(--text-secondary);
+  font-size: 0.72rem;
+  line-height: 1.45;
 }
 
 /* Remover las flechitas (spinners) de los inputs de tipo número */

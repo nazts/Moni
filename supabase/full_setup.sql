@@ -11,6 +11,7 @@
 CREATE TABLE IF NOT EXISTS transactions (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
   user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL,
+  account_id UUID,
   type TEXT CHECK (type IN ('income', 'expense')) NOT NULL,
   amount DECIMAL(12,2) NOT NULL,
   category TEXT NOT NULL,
@@ -32,6 +33,7 @@ CREATE TABLE IF NOT EXISTS savings_goals (
 CREATE TABLE IF NOT EXISTS debts (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
   user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL,
+  account_id UUID,
   creditor TEXT NOT NULL,
   amount DECIMAL(12,2) NOT NULL,
   description TEXT,
@@ -48,6 +50,81 @@ CREATE TABLE IF NOT EXISTS savings_rule (
   savings_pct INTEGER DEFAULT 20,
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
+
+CREATE TABLE IF NOT EXISTS accounts (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL,
+  name TEXT NOT NULL,
+  type TEXT CHECK (type IN ('debit', 'credit')) NOT NULL,
+  initial_balance DECIMAL(12,2) DEFAULT 0,
+  credit_limit DECIMAL(12,2) DEFAULT 0,
+  color TEXT DEFAULT '#34c759',
+  is_active BOOLEAN DEFAULT TRUE,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS monthly_budgets (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL,
+  category TEXT NOT NULL,
+  limit_amount DECIMAL(12,2) NOT NULL,
+  month_start DATE NOT NULL,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS monthly_budgets_user_category_month_key
+  ON monthly_budgets(user_id, category, month_start);
+
+CREATE TABLE IF NOT EXISTS payment_reminders (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL,
+  title TEXT NOT NULL,
+  kind TEXT CHECK (kind IN ('credit_card', 'debt_person', 'subscription', 'payment')) NOT NULL,
+  due_date DATE NOT NULL,
+  remind_days_before INTEGER DEFAULT 3,
+  notes TEXT,
+  is_done BOOLEAN DEFAULT FALSE,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+ALTER TABLE transactions ADD COLUMN IF NOT EXISTS account_id UUID;
+ALTER TABLE debts ADD COLUMN IF NOT EXISTS account_id UUID;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM information_schema.table_constraints
+    WHERE constraint_name = 'transactions_account_id_fkey'
+      AND table_name = 'transactions'
+  ) THEN
+    ALTER TABLE transactions
+      ADD CONSTRAINT transactions_account_id_fkey
+      FOREIGN KEY (account_id)
+      REFERENCES accounts(id)
+      ON DELETE SET NULL;
+  END IF;
+END
+$$;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM information_schema.table_constraints
+    WHERE constraint_name = 'debts_account_id_fkey'
+      AND table_name = 'debts'
+  ) THEN
+    ALTER TABLE debts
+      ADD CONSTRAINT debts_account_id_fkey
+      FOREIGN KEY (account_id)
+      REFERENCES accounts(id)
+      ON DELETE SET NULL;
+  END IF;
+END
+$$;
 
 -- ============================================
 -- 2. ADMIN / PROFILES TABLES
@@ -122,6 +199,9 @@ ALTER TABLE transactions      ENABLE ROW LEVEL SECURITY;
 ALTER TABLE savings_goals     ENABLE ROW LEVEL SECURITY;
 ALTER TABLE debts             ENABLE ROW LEVEL SECURITY;
 ALTER TABLE savings_rule      ENABLE ROW LEVEL SECURITY;
+ALTER TABLE accounts          ENABLE ROW LEVEL SECURITY;
+ALTER TABLE monthly_budgets   ENABLE ROW LEVEL SECURITY;
+ALTER TABLE payment_reminders ENABLE ROW LEVEL SECURITY;
 ALTER TABLE profiles          ENABLE ROW LEVEL SECURITY;
 ALTER TABLE activity_logs     ENABLE ROW LEVEL SECURITY;
 ALTER TABLE system_settings   ENABLE ROW LEVEL SECURITY;
@@ -173,6 +253,7 @@ DROP POLICY IF EXISTS "Users can only access their own transactions"   ON transa
 DROP POLICY IF EXISTS "Users can only access their own goals"          ON savings_goals;
 DROP POLICY IF EXISTS "Users can only access their own debts"          ON debts;
 DROP POLICY IF EXISTS "Users can only access their own savings rule"   ON savings_rule;
+DROP POLICY IF EXISTS "Users can only access their own accounts"       ON accounts;
 DROP POLICY IF EXISTS "Users read own profile"                         ON profiles;
 DROP POLICY IF EXISTS "Admin reads all profiles"                       ON profiles;
 DROP POLICY IF EXISTS "Users update own profile"                       ON profiles;
@@ -192,6 +273,9 @@ DROP POLICY IF EXISTS "transactions_all"      ON transactions;
 DROP POLICY IF EXISTS "savings_goals_all"     ON savings_goals;
 DROP POLICY IF EXISTS "debts_all"             ON debts;
 DROP POLICY IF EXISTS "savings_rule_all"      ON savings_rule;
+DROP POLICY IF EXISTS "accounts_all"          ON accounts;
+DROP POLICY IF EXISTS "monthly_budgets_all"   ON monthly_budgets;
+DROP POLICY IF EXISTS "payment_reminders_all" ON payment_reminders;
 DROP POLICY IF EXISTS "profiles_select"       ON profiles;
 DROP POLICY IF EXISTS "profiles_update"       ON profiles;
 DROP POLICY IF EXISTS "profiles_insert"       ON profiles;
@@ -226,6 +310,21 @@ CREATE POLICY "debts_all"
 -- SAVINGS RULE
 CREATE POLICY "savings_rule_all"
   ON savings_rule FOR ALL
+  USING (auth.uid() = user_id AND NOT public.is_banned(auth.uid()));
+
+-- ACCOUNTS
+CREATE POLICY "accounts_all"
+  ON accounts FOR ALL
+  USING (auth.uid() = user_id AND NOT public.is_banned(auth.uid()));
+
+-- MONTHLY BUDGETS
+CREATE POLICY "monthly_budgets_all"
+  ON monthly_budgets FOR ALL
+  USING (auth.uid() = user_id AND NOT public.is_banned(auth.uid()));
+
+-- PAYMENT REMINDERS
+CREATE POLICY "payment_reminders_all"
+  ON payment_reminders FOR ALL
   USING (auth.uid() = user_id AND NOT public.is_banned(auth.uid()));
 
 -- PROFILES: select propio O admin (usando función helper)

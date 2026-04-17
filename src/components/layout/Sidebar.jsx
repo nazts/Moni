@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router-dom'
-import { LayoutDashboard, ArrowLeftRight, Target, CreditCard, BarChart2, Settings, X, Shield, Globe, Coins, Sun, Moon, LogOut, FileText } from 'lucide-react'
+import { LayoutDashboard, ArrowLeftRight, Target, CreditCard, BarChart2, Settings, X, Shield, Globe, Coins, Sun, Moon, LogOut, FileText, Wallet } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useSettings } from '../../context/SettingsContext'
 import { useTheme } from '../../context/ThemeContext'
@@ -15,6 +15,7 @@ export default function Sidebar({ open, onClose }) {
 
   const mainLinks = [
     { to: '/', label: 'Inicio', icon: LayoutDashboard },
+    { to: '/accounts', label: t('accounts_module') || 'Cuentas', icon: Wallet },
     { to: '/transactions', label: t('transactions'), icon: ArrowLeftRight },
     { to: '/charts', label: t('charts'), icon: BarChart2 },
   ]
@@ -22,6 +23,13 @@ export default function Sidebar({ open, onClose }) {
   const financeLinks = [
     { to: '/savings', label: t('savings'), icon: Target },
     { to: '/debts', label: t('debts'), icon: CreditCard },
+    { to: '/report', label: t('monthly_report') || 'Reporte', icon: FileText },
+    { to: '/settings', label: t('settings'), icon: Settings },
+  ]
+
+  const managementLinks = [
+    { to: '/accounts', label: t('accounts_module') || 'Cuentas', icon: Wallet },
+    { to: '/savings', label: t('savings'), icon: Target },
     { to: '/report', label: t('monthly_report') || 'Reporte', icon: FileText },
     { to: '/settings', label: t('settings'), icon: Settings },
   ]
@@ -61,7 +69,7 @@ export default function Sidebar({ open, onClose }) {
                 style={{ background: 'var(--sidebar-accent)', color: 'var(--sidebar-bg)' }}>M</div>
               <div className="flex flex-col min-w-0">
                 <span className="text-[18px] font-bold tracking-tight leading-none" style={{ color: 'var(--sidebar-text)' }}>Moni</span>
-                <span className="text-[10px] mt-1.5 font-bold uppercase tracking-widest opacity-60" style={{ color: 'var(--sidebar-accent)' }}>v0.3</span>
+                <span className="text-[10px] mt-1.5 font-bold uppercase tracking-widest opacity-60" style={{ color: 'var(--sidebar-accent)' }}>v0.4</span>
               </div>
             </div>
 
@@ -75,23 +83,36 @@ export default function Sidebar({ open, onClose }) {
 
         {/* Main nav */}
         <div className="flex-1 overflow-y-auto">
-          <div className="text-[10px] uppercase tracking-[1.2px] px-5 pb-2 mt-1" style={{ color: 'var(--sidebar-muted)', opacity: 0.5 }}>Principal</div>
-          {mainLinks.map(({ to, icon: Icon, label }) => (
-            <NavLink key={to} to={to} end={to === '/'} onClick={onClose}
-              className={({ isActive }) => linkClass(isActive)}>
-              <Icon size={16} className="opacity-80 flex-shrink-0" />
-              <span className="flex-1 min-w-0 truncate">{label}</span>
-            </NavLink>
-          ))}
+          <div className="hidden lg:block">
+            <div className="text-[10px] uppercase tracking-[1.2px] px-5 pb-2 mt-1" style={{ color: 'var(--sidebar-muted)', opacity: 0.5 }}>Principal</div>
+            {mainLinks.map(({ to, icon: Icon, label }) => (
+              <NavLink key={to} to={to} end={to === '/'} onClick={onClose}
+                className={({ isActive }) => linkClass(isActive)}>
+                <Icon size={16} className="opacity-80 flex-shrink-0" />
+                <span className="flex-1 min-w-0 truncate">{label}</span>
+              </NavLink>
+            ))}
 
-          <div className="text-[10px] uppercase tracking-[1.2px] px-5 pb-2 mt-4" style={{ color: 'var(--sidebar-muted)', opacity: 0.5 }}>Finanzas</div>
-          {financeLinks.map(({ to, icon: Icon, label }) => (
-            <NavLink key={to} to={to} onClick={onClose}
-              className={({ isActive }) => linkClass(isActive)}>
-              <Icon size={16} className="opacity-80 flex-shrink-0" />
-              <span className="flex-1 min-w-0 truncate">{label}</span>
-            </NavLink>
-          ))}
+            <div className="text-[10px] uppercase tracking-[1.2px] px-5 pb-2 mt-4" style={{ color: 'var(--sidebar-muted)', opacity: 0.5 }}>Finanzas</div>
+            {financeLinks.map(({ to, icon: Icon, label }) => (
+              <NavLink key={to} to={to} onClick={onClose}
+                className={({ isActive }) => linkClass(isActive)}>
+                <Icon size={16} className="opacity-80 flex-shrink-0" />
+                <span className="flex-1 min-w-0 truncate">{label}</span>
+              </NavLink>
+            ))}
+          </div>
+
+          <div className="lg:hidden">
+            <div className="text-[10px] uppercase tracking-[1.2px] px-5 pb-2 mt-1" style={{ color: 'var(--sidebar-muted)', opacity: 0.5 }}>Gestion</div>
+            {managementLinks.map(({ to, icon: Icon, label }) => (
+              <NavLink key={to} to={to} onClick={onClose}
+                className={({ isActive }) => linkClass(isActive)}>
+                <Icon size={16} className="opacity-80 flex-shrink-0" />
+                <span className="flex-1 min-w-0 truncate">{label}</span>
+              </NavLink>
+            ))}
+          </div>
 
           {adminLink && (
             <>

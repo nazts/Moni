@@ -15,6 +15,13 @@ self.addEventListener('activate', e => {
 })
 
 self.addEventListener('fetch', e => {
+  const url = new URL(e.request.url)
+
+  // Never proxy non-GET or cross-origin requests (e.g. Supabase, auth redirects).
+  if (e.request.method !== 'GET' || url.origin !== self.location.origin) {
+    return
+  }
+
   if (e.request.mode === 'navigate') {
     e.respondWith(
       fetch(e.request).catch(() =>
@@ -24,6 +31,8 @@ self.addEventListener('fetch', e => {
     return
   }
   e.respondWith(
-    caches.match(e.request).then(response => response || fetch(e.request))
+    caches.match(e.request)
+      .then(response => response || fetch(e.request))
+      .catch(() => caches.match('/index.html'))
   )
 })

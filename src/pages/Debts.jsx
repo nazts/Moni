@@ -19,7 +19,7 @@ export default function Debts() {
   const { user } = useAuth()
   const { formatCurrency } = useSettings()
   const { t } = useTranslation()
-  const { mutate, isOnline } = useOfflineQueue()
+  const { mutate, isOnline, getOfflineTableData } = useOfflineQueue()
   const [debts, setDebts] = useState([])
   const [loading, setLoading] = useState(true)
   const [showModal, setShowModal] = useState(false)
@@ -37,6 +37,14 @@ export default function Debts() {
     if (cached) {
       try { setDebts(JSON.parse(cached)); setLoading(false) } catch(e){}
     } else setLoading(true)
+
+    if (!cached && user?.id) {
+      const offlineDebts = getOfflineTableData('debts', user.id)
+      if (offlineDebts.length > 0) {
+        setDebts(offlineDebts)
+        setLoading(false)
+      }
+    }
 
     if (!isOnline) { setLoading(false); return }
 
@@ -156,7 +164,7 @@ export default function Debts() {
       {alert && <Alert type={alert.type} message={alert.message} onClose={() => setAlert(null)} />}
 
       {!loading && debts.length > 0 && (
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Card className="min-w-0 flex flex-col justify-center">
             <p className="text-[11px] sm:text-xs text-[var(--text-secondary)] uppercase tracking-wide truncate">{t('unpaid')}</p>
             <p className="text-[15px] sm:text-xl font-bold text-red-400 mt-1 truncate" title={formatCurrency(totalUnpaid)}>{formatCurrency(totalUnpaid)}</p>
@@ -171,7 +179,8 @@ export default function Debts() {
       <div className="flex gap-2">
         {filterOptions.map(f => (
           <button key={f.key} onClick={() => setFilter(f.key)}
-            className={`px-3 py-1.5 rounded-lg text-sm capitalize transition-colors ${filter === f.key ? 'bg-[var(--surface2)] text-[var(--text-primary)] font-medium' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}`}>
+            className="action-segment px-3 py-1.5 text-sm capitalize"
+            data-active={filter === f.key}>
             {f.label}
           </button>
         ))}
@@ -234,6 +243,7 @@ export default function Debts() {
           <Input label={t('amount')} type="number" step="0.01" min="0.01" placeholder="0.00" value={form.amount} onChange={e => setForm(f => ({...f, amount: e.target.value}))} error={errors.amount} />
           <Input label={t('description_optional')} placeholder={t('description_debt_placeholder')} value={form.description} onChange={e => setForm(f => ({...f, description: e.target.value}))} />
           <Input label={t('due_date_optional')} type="date" value={form.due_date} onChange={e => setForm(f => ({...f, due_date: e.target.value}))} />
+          <p className="action-helper">{t('debt_form_hint') || 'Agrega una deuda para seguir su estado desde el tablero y los recordatorios.'}</p>
           <div className="flex gap-3 pt-2">
             <Button type="button" variant="secondary" className="flex-1" onClick={() => setShowModal(false)}>{t('cancel')}</Button>
             <Button type="submit" className="flex-1" loading={submitting}>{t('add_debt_btn')}</Button>

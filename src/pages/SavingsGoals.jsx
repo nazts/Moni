@@ -17,7 +17,7 @@ export default function SavingsGoals() {
   const { user } = useAuth()
   const { formatCurrency, currency, convertToUSD, convertFromUSD } = useSettings()
   const { t } = useTranslation()
-  const { mutate, isOnline } = useOfflineQueue()
+  const { mutate, isOnline, getOfflineTableData } = useOfflineQueue()
   const [goals, setGoals] = useState([])
   const [loading, setLoading] = useState(true)
   const [completedHistory, setCompletedHistory] = useState([])
@@ -85,6 +85,14 @@ export default function SavingsGoals() {
         setLoading(false)
       } catch(e){}
     } else setLoading(true)
+
+    if (!cached && user?.id) {
+      const offlineGoals = getOfflineTableData('savings_goals', user.id)
+      if (offlineGoals.length > 0) {
+        setGoals(offlineGoals)
+        setLoading(false)
+      }
+    }
 
     if (!isOnline) { setLoading(false); return }
 
@@ -245,7 +253,7 @@ export default function SavingsGoals() {
       {alert && <Alert type={alert.type} message={alert.message} onClose={() => setAlert(null)} />}
 
       {!loading && goals.length > 0 && (
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <Card className="min-w-0 flex flex-col justify-center">
             <p className="text-[11px] sm:text-xs text-[var(--text-secondary)] uppercase tracking-wide truncate">{t('total_saved')}</p>
             <p className="text-[15px] sm:text-xl font-bold text-green-400 mt-1 truncate" title={formatCurrency(totalSaved)}>{formatCurrency(totalSaved)}</p>
@@ -348,6 +356,7 @@ export default function SavingsGoals() {
           <Input label={t('goal_name')} placeholder={t('goal_name_placeholder')} value={form.name} onChange={e => setForm(f => ({...f, name: e.target.value}))} error={errors.name} />
           <Input label={t('target_amount')} type="number" step="0.01" min="0.01" placeholder="0.00" value={form.target_amount} onChange={e => setForm(f => ({...f, target_amount: e.target.value}))} error={errors.target_amount} />
           <Input label={t('goal_description')} placeholder={t('goal_description_placeholder')} value={form.description} onChange={e => setForm(f => ({...f, description: e.target.value}))} />
+          <p className="action-helper">{t('goal_form_hint') || 'Define una meta y luego podrás aportar a ella desde ingresos o desde este módulo.'}</p>
           <div className="flex gap-3 pt-2">
             <Button type="button" variant="secondary" className="flex-1" onClick={() => setShowAddGoal(false)}>{t('cancel')}</Button>
             <Button type="submit" className="flex-1" loading={submitting}>{t('save_goal')}</Button>
@@ -362,6 +371,7 @@ export default function SavingsGoals() {
       >
         <form onSubmit={handleContribute} className="space-y-4">
           <Input label={t('amount')} type="number" step="0.01" min="0.01" placeholder="0.00" value={contribution} onChange={e => setContribution(e.target.value)} autoFocus />
+          <p className="action-helper">{t('goal_contribution_hint') || 'Este aporte incrementa el progreso de la meta seleccionada.'}</p>
           <div className="flex gap-3 pt-2">
             <Button type="button" variant="secondary" className="flex-1" onClick={() => setShowContribute(null)}>{t('cancel')}</Button>
             <Button type="submit" className="flex-1" loading={submitting}>{t('add_contribution_btn')}</Button>
@@ -375,7 +385,7 @@ export default function SavingsGoals() {
         title={`${t('edit')} ${t('target_amount').toLowerCase()}`}
       >
         <form onSubmit={handleEditAmount} className="space-y-4">
-          <div className="bg-[rgba(240,180,41,0.1)] border border-[rgba(240,180,41,0.2)] rounded-[10px] p-3 mb-2 flex gap-3">
+          <div className="action-shell-soft p-3 mb-2 flex gap-3">
             <span className="text-[16px]">⚠️</span>
             <p className="text-[12px] text-[var(--text-secondary)] leading-relaxed">
               El monto se actualizará usando tu moneda global actual (<strong className="text-[var(--accent)]">{currency}</strong>). Si cambiaste tu moneda recientemente, asegúrate de escribir el valor equivalente correcto.

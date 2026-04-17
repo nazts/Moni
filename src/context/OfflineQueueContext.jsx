@@ -19,6 +19,7 @@ import { supabase } from '../lib/supabase'
  */
 
 const QUEUE_KEY = 'moni_offline_queue'
+const MIRROR_PREFIX = 'moni_offline_mirror_'
 const OfflineQueueContext = createContext()
 
 function generateId() {
@@ -31,6 +32,69 @@ function readQueue() {
 
 function writeQueue(q) {
   localStorage.setItem(QUEUE_KEY, JSON.stringify(q))
+}
+
+function mirrorKey(table, userId) {
+  return `${MIRROR_PREFIX}${table}_${userId}`
+}
+
+function readMirror(table, userId) {
+  try {
+    return JSON.parse(localStorage.getItem(mirrorKey(table, userId)) || '[]')
+  } catch {
+    return []
+  }
+}
+
+function writeMirror(table, userId, rows) {
+  localStorage.setItem(mirrorKey(table, userId), JSON.stringify(rows))
+}
+
+function applyItemToRows(rows, item) {
+  if (!Array.isArray(rows)) return rows
+
+  if (item.operation === 'insert') {
+    return [
+      {
+        ...(item.payload || {}),
+        id: item.id,
+        _local: true,
+        created_at: item.createdAt,
+      },
+      ...rows,
+    ]
+  }
+
+  if (item.operation === 'update' && item.filter?.column) {
+    return rows.map((row) =>
+      row?.[item.filter.column] === item.filter.value
+        ? { ...row, ...(item.payload || {}), _local: true, updated_at: new Date().toISOString() }
+        : row
+    )
+  }
+
+  if (item.operation === 'delete' && item.filter?.column) {
+    return rows.filter((row) => row?.[item.filter.column] !== item.filter.value)
+  }
+
+  return rows
+}
+
+function applyToMirror(item) {
+  const insertUserId = item.payload?.user_id
+  if (insertUserId) {
+    const rows = readMirror(item.table, insertUserId)
+    writeMirror(item.table, insertUserId, applyItemToRows(rows, item))
+    return
+  }
+
+  const prefix = `${MIRROR_PREFIX}${item.table}_`
+  const keys = Object.keys(localStorage).filter((k) => k.startsWith(prefix))
+  for (const key of keys) {
+    const userId = key.slice(prefix.length)
+    const rows = readMirror(item.table, userId)
+    writeMirror(item.table, userId, applyItemToRows(rows, item))
+  }
 }
 
 export function OfflineQueueProvider({ children }) {
@@ -125,6 +189,7 @@ export function OfflineQueueProvider({ children }) {
     const q = readQueue()
     q.push(item)
     writeQueue(q)
+    applyToMirror(item)
     setPendingCount(q.length)
     return { localId: item.id }
   }, [])
@@ -136,6 +201,11 @@ export function OfflineQueueProvider({ children }) {
     const q = readQueue().filter(i => i.id !== localId)
     writeQueue(q)
     setPendingCount(q.length)
+  }, [])
+
+  const getOfflineTableData = useCallback((table, userId) => {
+    if (!table || !userId) return []
+    return readMirror(table, userId)
   }, [])
 
   /**
@@ -168,7 +238,7 @@ export function OfflineQueueProvider({ children }) {
   return (
     <OfflineQueueContext.Provider value={{
       isOnline, syncing, pendingCount, lastSyncError,
-      enqueue, dequeue, mutate, syncQueue
+      enqueue, dequeue, mutate, syncQueue, getOfflineTableData
     }}>
       {children}
     </OfflineQueueContext.Provider>

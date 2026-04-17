@@ -1,5 +1,52 @@
 # Changelog
 
+## v0.4 - 2026-04-17
+
+Este release consolida la renovación visual de los flujos financieros, estabiliza el dashboard y alinea el versionado para despliegue web y Android.
+
+### 1) UI unificada para acciones financieras
+- Se estandarizó el diseño de formularios y modales de ingreso, gasto, deudas, metas y cuentas.
+- Se mejoró consistencia visual en botones, inputs, tarjetas y overlays para una experiencia homogénea.
+- Se aplicaron clases reutilizables para reducir estilos duplicados y facilitar mantenimiento.
+
+Archivos clave:
+- src/components/ui/Button.jsx
+- src/components/ui/Input.jsx
+- src/components/ui/Card.jsx
+- src/components/ui/Modal.jsx
+- src/index.css
+- src/pages/Dashboard.jsx
+- src/pages/Transactions.jsx
+- src/pages/Debts.jsx
+- src/pages/SavingsGoals.jsx
+- src/pages/Accounts.jsx
+- src/pages/Settings.jsx
+
+### 2) Estabilidad del dashboard
+- Se corrigió una corrupción de módulo en dashboard que causaba fallo de import dinámico y error de parseo en Vite.
+- Se dejó el archivo recompilable y compatible con el flujo actual de acciones rápidas.
+
+Archivo clave:
+- src/pages/Dashboard.jsx
+
+### 3) Versionado y release
+- Versión web del proyecto actualizada a 0.4.0.
+- Versión Android actualizada a `versionCode 4` y `versionName 0.4`.
+- Versión visible en la interfaz actualizada a v0.4.
+
+Archivos clave:
+- package.json
+- package-lock.json
+- android/app/build.gradle
+- src/components/layout/Sidebar.jsx
+
+### 4) Documentación
+- Se actualizó README para reflejar la versión actual y el resumen de mejoras de la release v0.4.
+- Se mantiene historial de cambios previos en esta misma bitácora.
+
+Archivo clave:
+- README.md
+
 ## v0.3 - 2026-04-14
 
 Este documento resume los cambios funcionales, visuales y técnicos aplicados durante la iteración actual del proyecto.

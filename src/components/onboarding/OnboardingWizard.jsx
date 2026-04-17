@@ -53,7 +53,13 @@ export default function OnboardingWizard() {
 
     ruleNeeds: 50,
     ruleWants: 30,
-    ruleSavings: 20
+    ruleSavings: 20,
+
+    appLanguage: localStorage.getItem('moni_lang') || 'es',
+    appCurrency: localStorage.getItem('app_curr') || 'USD',
+    appTheme: localStorage.getItem('theme') || 'dark',
+    pushNotifications: true,
+    offlineAutoSync: true,
   })
 
   // Recalculate auto-budget if needed when passing to step 5
@@ -113,6 +119,13 @@ export default function OnboardingWizard() {
         fixed_expenses_list: form.fixedExpensesList.filter(e => e.name.trim() !== '' && Number(e.amount) > 0),
         is_student: form.isStudent,
         student_expenses: Number(form.studentExpenses || 0),
+        app_preferences: {
+          language: form.appLanguage,
+          currency: form.appCurrency,
+          theme: form.appTheme,
+          push_notifications: form.pushNotifications,
+          offline_auto_sync: form.offlineAutoSync,
+        },
       }
 
       await supabase.from('profiles').update({
@@ -147,6 +160,16 @@ export default function OnboardingWizard() {
         await supabase.from('savings_rule').insert({ user_id: user.id, ...rulePayload })
       }
 
+      // 4. Apply app preferences immediately in local runtime.
+      localStorage.setItem('moni_lang', form.appLanguage)
+      localStorage.setItem('app_curr', form.appCurrency)
+      localStorage.setItem('theme', form.appTheme)
+      window.dispatchEvent(new CustomEvent('moni-theme-sync', { detail: { theme: form.appTheme } }))
+
+      if (form.pushNotifications && typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'default') {
+        Notification.requestPermission().catch(() => {})
+      }
+
       // Refresh the profile to unmount this wizard
       await fetchProfile(user.id)
     } catch (e) {
@@ -178,7 +201,7 @@ export default function OnboardingWizard() {
         
         {/* Progress Bar */}
         <div className="h-1.5 w-full bg-[rgba(255,255,255,0.05)]">
-          <div className="h-full bg-blue-500 transition-all duration-500" style={{ width: `${(step / 5) * 100}%` }} />
+          <div className="h-full bg-blue-500 transition-all duration-500" style={{ width: `${(step / 6) * 100}%` }} />
         </div>
 
         <div className="flex-1 p-6 flex flex-col relative overflow-hidden">
@@ -218,29 +241,29 @@ export default function OnboardingWizard() {
                 
                 <div className="space-y-3">
                   {form.fixedExpensesList.map((expense, i) => (
-                    <div key={i} className="flex items-center gap-2">
+                    <div key={i} className="flex flex-col sm:flex-row sm:items-center gap-2">
                       <div className="flex-1">
                         <input 
                           type="text" 
                           placeholder="Título del gasto" 
                           value={expense.name} 
                           onChange={(e) => updateExpenseRow(i, 'name', e.target.value)}
-                          className="w-full bg-[rgba(255,255,255,0.05)] border border-[rgba(255,255,255,0.12)] rounded-l-[10px] px-3 py-2 text-white outline-none text-sm placeholder:text-[rgba(255,255,255,0.3)]"
+                          className="w-full bg-[rgba(255,255,255,0.05)] border border-[rgba(255,255,255,0.12)] rounded-[10px] sm:rounded-r-none px-3 py-2 text-white outline-none text-sm placeholder:text-[rgba(255,255,255,0.3)]"
                         />
                       </div>
-                      <div className="w-[120px]">
+                      <div className="w-full sm:w-[120px]">
                         <input 
                           type="number" 
                           placeholder="Monto" 
                           value={expense.amount} 
                           onChange={(e) => updateExpenseRow(i, 'amount', e.target.value)}
-                          className="w-full bg-[rgba(255,255,255,0.05)] border-y border-r border-[rgba(255,255,255,0.12)] rounded-r-[10px] px-3 py-2 text-white outline-none text-sm placeholder:text-[rgba(255,255,255,0.3)]"
+                          className="w-full bg-[rgba(255,255,255,0.05)] border border-[rgba(255,255,255,0.12)] rounded-[10px] sm:rounded-l-none px-3 py-2 text-white outline-none text-sm placeholder:text-[rgba(255,255,255,0.3)]"
                         />
                       </div>
                       {form.fixedExpensesList.length > 1 && (
                         <button 
                           onClick={() => removeExpenseRow(i)} 
-                          className="w-8 h-8 flex items-center justify-center text-red-400 hover:bg-red-400/10 rounded-full transition-colors flex-shrink-0 ml-1"
+                          className="w-8 h-8 self-end sm:self-auto flex items-center justify-center text-red-400 hover:bg-red-400/10 rounded-full transition-colors flex-shrink-0 ml-1"
                         >
                           ✕
                         </button>
@@ -295,7 +318,7 @@ export default function OnboardingWizard() {
             {step === 5 && (
               <StepWrapper key="step5" title="Tu Regla Divina 📊" desc="Usaremos la regla 50/30/20. Hemos ajustado los porcentajes con base a tus gastos y los hemos balanceado hacia tus metas. Siéntete libre de adaptarlos.">
                 
-                <div className="grid grid-cols-3 gap-2 mt-2">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mt-2">
                   <div className="bg-red-500/10 border border-red-500/30 p-3 rounded-xl text-center">
                     <div className="text-[10px] text-red-300 font-medium uppercase">Necesidades</div>
                     <div className="text-2xl font-bold text-red-500">{form.ruleNeeds}%</div>
@@ -342,6 +365,78 @@ export default function OnboardingWizard() {
                 </div>
               </StepWrapper>
             )}
+
+            {step === 6 && (
+              <StepWrapper key="step6" title="Configura tu App ⚙️" desc="Define tus preferencias iniciales para usar Moni desde el primer momento en todos tus dispositivos.">
+                <div>
+                  <label className="text-sm text-[var(--text-secondary)] mb-1.5 block">Idioma de la app</label>
+                  <select
+                    className="w-full bg-[rgba(255,255,255,0.05)] border border-[rgba(255,255,255,0.12)] rounded-[10px] px-3 py-3 text-white text-[14px] outline-none"
+                    value={form.appLanguage}
+                    onChange={(e) => setForm({ ...form, appLanguage: e.target.value })}
+                  >
+                    <option value="es" className="bg-[#161922]">Español</option>
+                    <option value="en" className="bg-[#161922]">English</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="text-sm text-[var(--text-secondary)] mb-1.5 block">Moneda principal</label>
+                  <select
+                    className="w-full bg-[rgba(255,255,255,0.05)] border border-[rgba(255,255,255,0.12)] rounded-[10px] px-3 py-3 text-white text-[14px] outline-none"
+                    value={form.appCurrency}
+                    onChange={(e) => setForm({ ...form, appCurrency: e.target.value })}
+                  >
+                    <option value="USD" className="bg-[#161922]">USD</option>
+                    <option value="DOP" className="bg-[#161922]">DOP</option>
+                    <option value="EUR" className="bg-[#161922]">EUR</option>
+                    <option value="MXN" className="bg-[#161922]">MXN</option>
+                    <option value="COP" className="bg-[#161922]">COP</option>
+                    <option value="GBP" className="bg-[#161922]">GBP</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="text-sm text-[var(--text-secondary)] mb-1.5 block">Tema visual</label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <button
+                      onClick={() => setForm({ ...form, appTheme: 'light' })}
+                      className={`p-3 rounded-[12px] border text-sm font-medium transition-colors ${form.appTheme === 'light' ? 'border-blue-500 bg-blue-500/10 text-blue-300' : 'border-[rgba(255,255,255,0.12)] text-white'}`}
+                    >
+                      Claro
+                    </button>
+                    <button
+                      onClick={() => setForm({ ...form, appTheme: 'dark' })}
+                      className={`p-3 rounded-[12px] border text-sm font-medium transition-colors ${form.appTheme === 'dark' ? 'border-blue-500 bg-blue-500/10 text-blue-300' : 'border-[rgba(255,255,255,0.12)] text-white'}`}
+                    >
+                      Oscuro
+                    </button>
+                  </div>
+                </div>
+
+                <div className="space-y-2 pt-1">
+                  <label className="flex items-center justify-between gap-3 p-3 rounded-[12px] border border-[rgba(255,255,255,0.12)] bg-[rgba(255,255,255,0.03)]">
+                    <span className="text-sm text-white">Activar notificaciones de pagos</span>
+                    <input
+                      type="checkbox"
+                      checked={form.pushNotifications}
+                      onChange={(e) => setForm({ ...form, pushNotifications: e.target.checked })}
+                      className="accent-blue-500"
+                    />
+                  </label>
+
+                  <label className="flex items-center justify-between gap-3 p-3 rounded-[12px] border border-[rgba(255,255,255,0.12)] bg-[rgba(255,255,255,0.03)]">
+                    <span className="text-sm text-white">Sincronizar automaticamente al reconectar</span>
+                    <input
+                      type="checkbox"
+                      checked={form.offlineAutoSync}
+                      onChange={(e) => setForm({ ...form, offlineAutoSync: e.target.checked })}
+                      className="accent-blue-500"
+                    />
+                  </label>
+                </div>
+              </StepWrapper>
+            )}
           </AnimatePresence>
 
           {/* Nav Buttons */}
@@ -356,7 +451,7 @@ export default function OnboardingWizard() {
               </button>
             )}
             
-            {step < 5 ? (
+            {step < 6 ? (
               <button 
                 onClick={handleNext}
                 disabled={step === 1 && !form.firstName.trim()}
