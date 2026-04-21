@@ -4,7 +4,6 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import { useSettings } from '../context/SettingsContext'
 import { useTranslation } from 'react-i18next'
-import { useTheme } from '../context/ThemeContext'
 import Card from '../components/ui/Card'
 import Button from '../components/ui/Button'
 import Alert from '../components/ui/Alert'
@@ -22,7 +21,6 @@ export default function Report() {
   const { user } = useAuth()
   const { formatCurrency, convertFromUSD, currency, language } = useSettings()
   const { t } = useTranslation()
-  const { theme } = useTheme()
 
   const [transactions, setTransactions] = useState([])
   const [debts, setDebts] = useState([])
@@ -167,7 +165,7 @@ export default function Report() {
           head: [[rTop, tOrFallback('amount', 'Amount'), '%']],
           body: top5.map(([cat, amt]) => {
             const k = `cat_${cat.toLowerCase().replace(' ', '_')}`; const tr = t(k)
-            return [tr === k ? cat : tr, formatCurrency(amt / (exchangeRate || 1)), rawExpenses > 0 ? `${((amt / rawExpenses) * 100).toFixed(1)}%` : '0%']
+            return [tr === k ? cat : tr, formatLocal(amt), rawExpenses > 0 ? `${((amt / rawExpenses) * 100).toFixed(1)}%` : '0%']
           }),
           theme: 'grid',
           headStyles: { fillColor: [52, 152, 219] },

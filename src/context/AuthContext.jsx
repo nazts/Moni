@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react'
 import { supabase } from '../lib/supabase'
+import { readCachedSupabaseUser } from '../lib/authSessionCache'
 
 const AuthContext = createContext()
 
@@ -47,12 +48,33 @@ export function AuthProvider({ children }) {
   }, [])
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      const u = session?.user ?? null
-      setUser(u)
-      if (u) fetchProfile(u.id)
-      setLoading(false)
-    })
+    let active = true
+    const timeoutId = setTimeout(() => {
+      if (active) setLoading(false)
+    }, 4000)
+
+    async function bootstrapSession() {
+      try {
+        const { data: { session } } = await supabase.auth.getSession()
+        if (!active) return
+
+        const u = session?.user ?? readCachedSupabaseUser()
+        setUser(u)
+        if (u) fetchProfile(u.id)
+      } catch {
+        if (!active) return
+        const cachedUser = readCachedSupabaseUser()
+        setUser(cachedUser)
+        if (cachedUser) fetchProfile(cachedUser.id)
+      } finally {
+        if (active) {
+          clearTimeout(timeoutId)
+          setLoading(false)
+        }
+      }
+    }
+
+    bootstrapSession()
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       const u = session?.user ?? null
@@ -62,9 +84,14 @@ export function AuthProvider({ children }) {
       } else {
         setProfile(null)
       }
+      setLoading(false)
     })
 
-    return () => subscription.unsubscribe()
+    return () => {
+      active = false
+      clearTimeout(timeoutId)
+      subscription.unsubscribe()
+    }
   }, [fetchProfile])
 
   // Heartbeat: update last_seen every 2 minutes

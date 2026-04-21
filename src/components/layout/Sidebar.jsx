@@ -4,13 +4,12 @@ import { useAuth } from '../../context/AuthContext'
 import { useSettings } from '../../context/SettingsContext'
 import { useTheme } from '../../context/ThemeContext'
 import { useTranslation } from 'react-i18next'
-import CurrencyPicker from '../ui/CurrencyPicker'
 import LanguagePicker from '../ui/LanguagePicker'
 
 export default function Sidebar({ open, onClose }) {
   const { user, profile, isAdmin, signOut } = useAuth()
   const { t } = useTranslation()
-  const { language, setLanguage, currency, setCurrency, supportedCurrencies } = useSettings()
+  const { language, setLanguage } = useSettings()
   const { theme, toggleTheme } = useTheme()
 
   const mainLinks = [
@@ -37,13 +36,6 @@ export default function Sidebar({ open, onClose }) {
   const adminLink = isAdmin ? { to: '/admin', label: t('admin_panel'), icon: Shield } : null
 
   const userInitials = user?.email ? user.email.substring(0, 2).toUpperCase() : 'U'
-
-    const isActive = ({ isActive }) =>
-    `flex items-center gap-[10px] py-[10px] px-5 cursor-pointer text-[13.5px] transition-all duration-150 border-l-2 ${
-      isActive
-        ? 'border-l-[var(--sidebar-accent)] bg-[rgba(247,225,192,0.08)]'
-        : 'border-l-transparent hover:bg-[rgba(247,225,192,0.05)]'
-    }`
 
   const linkClass = (active) =>
     `flex items-center gap-[10px] py-[10px] px-5 cursor-pointer text-[13.5px] transition-all duration-150 border-l-2 ${
@@ -134,7 +126,7 @@ export default function Sidebar({ open, onClose }) {
           </div>
           <div className="flex items-center justify-between text-[12px]" style={{ color: 'var(--sidebar-muted)' }}>
             <span className="flex items-center gap-2"><Coins size={14} /> {t('currency')}</span>
-            <CurrencyPicker value={currency} onChange={setCurrency} />
+            <span className="text-[12px] font-medium" style={{ color: 'var(--sidebar-text)' }}>DOP (RD$)</span>
           </div>
         </div>
 

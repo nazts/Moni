@@ -2,10 +2,11 @@ import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
-import { useTranslation } from 'react-i18next'
 import { ArrowRight, ArrowLeft, CheckCircle2, DollarSign, Calendar, GraduationCap, Target, Plane, Home, Rocket, ChevronRight, PieChart } from 'lucide-react'
 import Button from '../ui/Button'
 import Input from '../ui/Input'
+
+const FIXED_CURRENCY = 'DOP'
 
 const COUNTRIES = [
   'República Dominicana', 'México', 'Colombia', 'España', 'Argentina', 
@@ -30,7 +31,6 @@ const StepWrapper = ({ title, desc, children }) => (
 
 export default function OnboardingWizard() {
   const { user, profile, fetchProfile } = useAuth()
-  const { t } = useTranslation()
   const [step, setStep] = useState(1)
   const [submitting, setSubmitting] = useState(false)
   
@@ -56,7 +56,7 @@ export default function OnboardingWizard() {
     ruleSavings: 20,
 
     appLanguage: localStorage.getItem('moni_lang') || 'es',
-    appCurrency: localStorage.getItem('app_curr') || 'USD',
+    appCurrency: FIXED_CURRENCY,
     appTheme: localStorage.getItem('theme') || 'dark',
     pushNotifications: true,
     offlineAutoSync: true,
@@ -121,7 +121,7 @@ export default function OnboardingWizard() {
         student_expenses: Number(form.studentExpenses || 0),
         app_preferences: {
           language: form.appLanguage,
-          currency: form.appCurrency,
+          currency: FIXED_CURRENCY,
           theme: form.appTheme,
           push_notifications: form.pushNotifications,
           offline_auto_sync: form.offlineAutoSync,
@@ -162,7 +162,7 @@ export default function OnboardingWizard() {
 
       // 4. Apply app preferences immediately in local runtime.
       localStorage.setItem('moni_lang', form.appLanguage)
-      localStorage.setItem('app_curr', form.appCurrency)
+      localStorage.setItem('app_curr', FIXED_CURRENCY)
       localStorage.setItem('theme', form.appTheme)
       window.dispatchEvent(new CustomEvent('moni-theme-sync', { detail: { theme: form.appTheme } }))
 
@@ -384,15 +384,10 @@ export default function OnboardingWizard() {
                   <label className="text-sm text-[var(--text-secondary)] mb-1.5 block">Moneda principal</label>
                   <select
                     className="w-full bg-[rgba(255,255,255,0.05)] border border-[rgba(255,255,255,0.12)] rounded-[10px] px-3 py-3 text-white text-[14px] outline-none"
-                    value={form.appCurrency}
-                    onChange={(e) => setForm({ ...form, appCurrency: e.target.value })}
+                    value={FIXED_CURRENCY}
+                    disabled
                   >
-                    <option value="USD" className="bg-[#161922]">USD</option>
                     <option value="DOP" className="bg-[#161922]">DOP</option>
-                    <option value="EUR" className="bg-[#161922]">EUR</option>
-                    <option value="MXN" className="bg-[#161922]">MXN</option>
-                    <option value="COP" className="bg-[#161922]">COP</option>
-                    <option value="GBP" className="bg-[#161922]">GBP</option>
                   </select>
                 </div>
 

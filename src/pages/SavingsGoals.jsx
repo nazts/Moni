@@ -72,7 +72,7 @@ export default function SavingsGoals() {
     const cachedHistory = localStorage.getItem(HISTORY_KEY)
 
     if (cachedHistory) {
-      try { setCompletedHistory(JSON.parse(cachedHistory)) } catch(e) {}
+      try { setCompletedHistory(JSON.parse(cachedHistory)) } catch (_e) { /* ignore invalid cache */ }
     }
 
     if (cached) {
@@ -83,7 +83,7 @@ export default function SavingsGoals() {
           .filter(g => Number(g.target_amount) > 0 && Number(g.current_amount) >= Number(g.target_amount))
           .forEach(g => registerGoalCompleted(g, g.updated_at || g.created_at || new Date().toISOString()))
         setLoading(false)
-      } catch(e){}
+      } catch (_e) { /* ignore invalid cache */ }
     } else setLoading(true)
 
     if (!cached && user?.id) {

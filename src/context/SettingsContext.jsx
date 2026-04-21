@@ -3,13 +3,15 @@ import i18n from '../i18n'
 import { supabase } from '../lib/supabase'
 
 const SettingsContext = createContext({})
+const FIXED_CURRENCY = 'DOP'
 
 export const useSettings = () => useContext(SettingsContext)
 
 export function SettingsProvider({ children }) {
   // Try to load from localStorage first for immediate render
   const [language, setLanguage] = useState(() => localStorage.getItem('moni_lang') || 'es')
-  const [currency, setCurrency] = useState(() => localStorage.getItem('app_curr') || 'USD')
+  const [currency] = useState(FIXED_CURRENCY)
+  const setCurrency = () => {}
   
   const initialRates = JSON.parse(localStorage.getItem('moni_rates')) || { USD: 1, EUR: 0.92, GBP: 0.79, MXN: 17.05, COP: 3900, DOP: 58.5 }
   const [exchangeRates, setExchangeRates] = useState(initialRates)
@@ -69,7 +71,7 @@ export function SettingsProvider({ children }) {
         if (!mounted) return
 
         if (appPreferences.language) setLanguage(appPreferences.language)
-        if (appPreferences.currency) setCurrency(appPreferences.currency)
+        // Currency is fixed to DOP by product decision.
 
         if (appPreferences.theme) {
           localStorage.setItem('theme', appPreferences.theme)
@@ -110,14 +112,14 @@ export function SettingsProvider({ children }) {
 
   // Persist currency choice
   useEffect(() => {
-    localStorage.setItem('app_curr', currency)
+    localStorage.setItem('app_curr', FIXED_CURRENCY)
   }, [currency])
 
   useEffect(() => {
     if (!remoteReadyRef.current) return
 
     const timeoutId = setTimeout(() => {
-      mergeRemotePreferences({ language, currency })
+      mergeRemotePreferences({ language, currency: FIXED_CURRENCY })
     }, 350)
 
     return () => clearTimeout(timeoutId)
@@ -164,7 +166,7 @@ export function SettingsProvider({ children }) {
       formatCurrency,
       convertFromUSD,
       convertToUSD,
-      supportedCurrencies: Object.keys(exchangeRates).length > 1 ? Object.keys(exchangeRates) : ['USD', 'EUR', 'GBP', 'MXN', 'COP']
+      supportedCurrencies: [FIXED_CURRENCY]
     }}>
       {children}
     </SettingsContext.Provider>

@@ -35,7 +35,7 @@ export default function Debts() {
   async function fetchDebts() {
     const cached = localStorage.getItem(CACHE_KEY)
     if (cached) {
-      try { setDebts(JSON.parse(cached)); setLoading(false) } catch(e){}
+      try { setDebts(JSON.parse(cached)); setLoading(false) } catch (_e) { /* ignore invalid cache */ }
     } else setLoading(true)
 
     if (!cached && user?.id) {

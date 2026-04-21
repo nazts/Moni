@@ -16,7 +16,7 @@ import Input from '../components/ui/Input'
 
 export default function Settings() {
   const { user, profile, signOut, updateProfile, updatePassword } = useAuth()
-  const { formatCurrency, currency } = useSettings()
+  const { formatCurrency } = useSettings()
   const { t } = useTranslation()
   const { theme, toggleTheme } = useTheme()
   const [rule, setRule] = useState({ necessities_pct: 50, wants_pct: 30, savings_pct: 20 })

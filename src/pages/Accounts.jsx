@@ -5,6 +5,8 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import { useSettings } from '../context/SettingsContext'
 import { useOfflineQueue } from '../context/OfflineQueueContext'
+import { readRecentTransactionsCache, writeRecentTransactionsCache } from '../lib/offlineCache'
+import { syncAndroidReminderNotifications } from '../lib/systemNotifications'
 import { useTranslation } from 'react-i18next'
 import Card from '../components/ui/Card'
 import Button from '../components/ui/Button'
@@ -19,8 +21,11 @@ const defaultForm = {
   type: 'debit',
   initial_balance: '',
   credit_limit: '',
+  currency_code: 'DOP',
   color: '#34c759',
 }
+
+const ACCOUNT_CURRENCY_OPTIONS = ['DOP', 'USD', 'EUR', 'MXN', 'COP', 'GBP']
 
 export default function Accounts() {
   const { user } = useAuth()
@@ -52,7 +57,6 @@ export default function Accounts() {
   const { confirmModal, requestConfirm } = useConfirm()
 
   const ACCOUNTS_CACHE_KEY = `accounts_${user?.id}`
-  const TX_CACHE_KEY = `transactions_${user?.id}`
   const REMINDERS_CACHE_KEY = `payment_reminders_${user?.id}`
 
   const persistAccounts = (next) => {
@@ -71,26 +75,39 @@ export default function Accounts() {
     return n
   }
 
+  const formatByCurrency = (amount, currencyCode = 'DOP') => {
+    try {
+      return new Intl.NumberFormat('es-DO', {
+        style: 'currency',
+        currency: currencyCode,
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 2,
+      }).format(Number(amount || 0))
+    } catch {
+      return `${currencyCode} ${Number(amount || 0).toFixed(2)}`
+    }
+  }
+
   async function fetchData() {
     const cachedAccounts = localStorage.getItem(ACCOUNTS_CACHE_KEY)
-    const cachedTx = localStorage.getItem(TX_CACHE_KEY)
+    const cachedTx = readRecentTransactionsCache(user?.id)
     const cachedReminders = localStorage.getItem(REMINDERS_CACHE_KEY)
 
     if (cachedAccounts) {
-      try { setAccounts(JSON.parse(cachedAccounts)) } catch {}
+      try { setAccounts(JSON.parse(cachedAccounts)) } catch (_e) { /* ignore invalid cache */ }
     }
-    if (cachedTx) {
-      try { setTransactions(JSON.parse(cachedTx)) } catch {}
+    if (cachedTx.length > 0) {
+      setTransactions(cachedTx)
     }
     if (cachedReminders) {
-      try { setPaymentReminders(JSON.parse(cachedReminders)) } catch {}
+      try { setPaymentReminders(JSON.parse(cachedReminders)) } catch (_e) { /* ignore invalid cache */ }
     }
 
     if (!cachedAccounts && user?.id) {
       const offlineAccounts = getOfflineTableData('accounts', user.id)
       if (offlineAccounts.length > 0) setAccounts(offlineAccounts)
     }
-    if (!cachedTx && user?.id) {
+    if (cachedTx.length === 0 && user?.id) {
       const offlineTx = getOfflineTableData('transactions', user.id)
       if (offlineTx.length > 0) setTransactions(offlineTx)
     }
@@ -119,7 +136,7 @@ export default function Accounts() {
       }
       if (txRes.data) {
         setTransactions(txRes.data)
-        localStorage.setItem(TX_CACHE_KEY, JSON.stringify(txRes.data))
+        writeRecentTransactionsCache(user.id, txRes.data)
       }
       if (remindersRes.data) {
         setPaymentReminders(remindersRes.data)
@@ -149,6 +166,11 @@ export default function Accounts() {
       setReminderForm((prev) => ({ ...prev, remind_days_before: 7 }))
     }
   }, [reminderForm.kind])
+
+  useEffect(() => {
+    if (!user?.id || paymentReminders.length === 0) return
+    syncAndroidReminderNotifications(paymentReminders)
+  }, [user?.id, paymentReminders])
 
   useEffect(() => {
     setReminderForm((prev) => ({ ...prev, due_date: selectedDay }))
@@ -234,6 +256,7 @@ export default function Accounts() {
       type: form.type,
       initial_balance: normalizeAmount(form.initial_balance),
       credit_limit: form.type === 'credit' ? normalizeAmount(form.credit_limit) : 0,
+      currency_code: form.currency_code || 'DOP',
       color: form.color || '#34c759',
       is_active: true,
     }
@@ -445,10 +468,13 @@ export default function Accounts() {
                       <span className="text-[10px] px-1.5 py-0.5 rounded border border-[var(--border)] text-[var(--text-secondary)] capitalize">
                         {account.type === 'credit' ? (t('credit_account') || 'credito') : (t('debit_account') || 'debito')}
                       </span>
+                      <span className="text-[10px] px-1.5 py-0.5 rounded border border-[var(--border)] text-[var(--text-secondary)] uppercase">
+                        {account.currency_code || 'DOP'}
+                      </span>
                     </div>
                     {account.type === 'credit' && (
                       <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                        {t('credit_limit') || 'Limite'}: {formatCurrency(account.credit_limit || 0)} · {t('used') || 'Usado'}: {formatCurrency(account.usedCredit || 0)}
+                        {t('credit_limit') || 'Limite'}: {formatByCurrency(account.credit_limit || 0, account.currency_code || 'DOP')} · {t('used') || 'Usado'}: {formatByCurrency(account.usedCredit || 0, account.currency_code || 'DOP')}
                       </p>
                     )}
                   </div>
@@ -456,7 +482,7 @@ export default function Accounts() {
 
                 <div className="flex items-center gap-3 flex-shrink-0">
                   <span className={`font-semibold ${Number(account.balance) >= 0 ? 'text-green-400' : 'text-red-400'}`}>
-                    {formatCurrency(account.balance)}
+                    {formatByCurrency(account.balance, account.currency_code || 'DOP')}
                   </span>
                   <button
                     onClick={(e) => { e.stopPropagation(); handleDeleteAccount(account) }}
@@ -706,6 +732,19 @@ export default function Accounts() {
               error={errors.credit_limit}
             />
           )}
+
+          <div>
+            <label className="text-sm text-[var(--text-secondary)] mb-1 block uppercase tracking-[1px]">Moneda de la cuenta</label>
+            <select
+              className="action-input w-full px-3 py-2.5 text-sm outline-none"
+              value={form.currency_code}
+              onChange={(e) => setForm((f) => ({ ...f, currency_code: e.target.value }))}
+            >
+              {ACCOUNT_CURRENCY_OPTIONS.map((code) => (
+                <option key={code} value={code}>{code}</option>
+              ))}
+            </select>
+          </div>
 
           <div>
             <label className="text-sm text-[var(--text-secondary)] mb-1 block uppercase tracking-[1px]">{t('account_color') || 'Color'}</label>

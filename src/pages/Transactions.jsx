@@ -5,6 +5,7 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import { useSettings } from '../context/SettingsContext'
 import { useOfflineQueue } from '../context/OfflineQueueContext'
+import { readRecentTransactionsCache, writeRecentTransactionsCache, trimRecentTransactions } from '../lib/offlineCache'
 import { useTranslation } from 'react-i18next'
 import Card from '../components/ui/Card'
 import Button from '../components/ui/Button'
@@ -65,7 +66,7 @@ export default function Transactions() {
   const { t } = useTranslation()
   const location = useLocation()
   const navigate = useNavigate()
-  const { mutate, isOnline } = useOfflineQueue()
+  const { mutate, isOnline, getOfflineTableData } = useOfflineQueue()
 
   const [transactions, setTransactions] = useState([])
   const [accounts, setAccounts] = useState([])
@@ -86,25 +87,47 @@ export default function Transactions() {
   const INCOME_CATEGORIES = [t('cat_salary'), t('cat_freelance'), t('cat_investment'), t('cat_gift'), t('cat_other')]
   const EXPENSE_CATEGORIES = [t('cat_food'), t('cat_housing'), t('cat_transport'), t('cat_entertainment'), t('cat_health'), t('cat_education'), t('cat_shopping'), t('cat_utilities'), t('cat_debt_payment'), t('cat_savings'), t('cat_other')]
 
-  const CACHE_KEY = `transactions_${user?.id}`
+  const formatByCurrency = (amount, currencyCode = 'DOP') => {
+    try {
+      return new Intl.NumberFormat('es-DO', {
+        style: 'currency',
+        currency: currencyCode,
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 2,
+      }).format(Number(amount || 0))
+    } catch {
+      return `${currencyCode} ${Number(amount || 0).toFixed(2)}`
+    }
+  }
+
   const ACCOUNTS_CACHE_KEY = `accounts_${user?.id}`
   const DEBTS_CACHE_KEY = `debts_${user?.id}`
 
   // Load from cache then fetch remote if online
   async function fetchTransactions() {
-    const cached = localStorage.getItem(CACHE_KEY)
+    const cachedTx = readRecentTransactionsCache(user?.id)
     const cachedAccounts = localStorage.getItem(ACCOUNTS_CACHE_KEY)
     const cachedDebts = localStorage.getItem(DEBTS_CACHE_KEY)
-    if (cached) {
-      try { setTransactions(JSON.parse(cached)); setLoading(false) } catch(e){}
+    if (cachedTx.length > 0) {
+      setTransactions(cachedTx)
+      setLoading(false)
     } else {
       setLoading(true)
+      if (user?.id) {
+        const mirrorTx = getOfflineTableData('transactions', user.id)
+        if (mirrorTx.length > 0) {
+          const recent = trimRecentTransactions(mirrorTx)
+          setTransactions(recent)
+          writeRecentTransactionsCache(user.id, recent)
+          setLoading(false)
+        }
+      }
     }
     if (cachedAccounts) {
-      try { setAccounts(JSON.parse(cachedAccounts)) } catch(e){}
+      try { setAccounts(JSON.parse(cachedAccounts)) } catch (_e) { /* ignore invalid cache */ }
     }
     if (cachedDebts) {
-      try { setDebts(JSON.parse(cachedDebts)) } catch(e){}
+      try { setDebts(JSON.parse(cachedDebts)) } catch (_e) { /* ignore invalid cache */ }
     }
 
     if (!isOnline) { setLoading(false); return }
@@ -129,8 +152,9 @@ export default function Transactions() {
     ])
 
     if (txRes.data) {
-      setTransactions(txRes.data)
-      localStorage.setItem(CACHE_KEY, JSON.stringify(txRes.data))
+      const recent = trimRecentTransactions(txRes.data)
+      setTransactions(recent)
+      writeRecentTransactionsCache(user.id, recent)
     }
     if (accountsRes.data) {
       setAccounts(accountsRes.data)
@@ -176,11 +200,15 @@ export default function Transactions() {
     if (!validate()) return
     setSubmitting(true)
 
+    const selectedAccount = accounts.find((acc) => acc.id === form.account_id)
+    const accountCurrency = selectedAccount?.currency_code || 'DOP'
+
     const payload = {
       user_id: user.id,
       type: form.type,
       amount: Number(form.amount),
       account_id: form.account_id || null,
+      currency_code: accountCurrency,
       category: form.category,
       description: form.description,
       date: form.date,
@@ -196,9 +224,9 @@ export default function Transactions() {
         _local: true,
         created_at: new Date().toISOString(),
       }
-      const updated = [localRecord, ...transactions]
+      const updated = trimRecentTransactions([localRecord, ...transactions])
       setTransactions(updated)
-      localStorage.setItem(CACHE_KEY, JSON.stringify(updated))
+      writeRecentTransactionsCache(user.id, updated)
       setAlert({ type: 'warning', message: t('saved_offline') || '¡Guardado localmente! Se sincronizará al reconectarse.' })
       setSaveFeedback('offline')
     } else {
@@ -208,7 +236,6 @@ export default function Transactions() {
     }
 
     if (form.type === 'expense') {
-      const selectedAccount = accounts.find((acc) => acc.id === payload.account_id)
       if (selectedAccount?.type === 'credit') {
         const debtMarker = `[CREDIT_ACCOUNT_DEBT] ${selectedAccount.id}`
         const existingDebt = debts.find((d) => !d.is_paid && (d.account_id === selectedAccount.id || String(d.description || '').startsWith(debtMarker)))
@@ -255,7 +282,7 @@ export default function Transactions() {
     if (tx._local) {
       const updated = transactions.filter(t => t.id !== tx.id)
       setTransactions(updated)
-      localStorage.setItem(CACHE_KEY, JSON.stringify(updated))
+      writeRecentTransactionsCache(user.id, updated)
       return
     }
 
@@ -265,12 +292,12 @@ export default function Transactions() {
       // Optimistic removal
       const updated = transactions.filter(t => t.id !== tx.id)
       setTransactions(updated)
-      localStorage.setItem(CACHE_KEY, JSON.stringify(updated))
+      writeRecentTransactionsCache(user.id, updated)
       setAlert({ type: 'warning', message: t('deleted_offline') || 'Eliminado localmente. Se sincronizará al reconectarse.' })
     } else {
       const updated = transactions.filter(t => t.id !== tx.id)
       setTransactions(updated)
-      localStorage.setItem(CACHE_KEY, JSON.stringify(updated))
+      writeRecentTransactionsCache(user.id, updated)
       setAlert({ type: 'success', message: t('transaction_deleted') })
     }
   }
@@ -300,7 +327,14 @@ export default function Transactions() {
     return acc?.name || (t('unknown_account') || 'Cuenta')
   }
 
+  const getAccountCurrency = (accountId) => {
+    const acc = accounts.find((a) => a.id === accountId)
+    return acc?.currency_code || 'DOP'
+  }
+
   const totalFiltered = filtered.reduce((s, t) => s + (t.type === 'income' ? 1 : -1) * Number(t.amount), 0)
+  const filteredCurrencies = [...new Set(filtered.map((tx) => tx.currency_code || getAccountCurrency(tx.account_id) || 'DOP'))]
+  const canShowNet = filteredCurrencies.length <= 1
 
   return (
     <div className="space-y-6 px-3 py-4 sm:p-6 pb-28">
@@ -377,7 +411,9 @@ export default function Transactions() {
       <Card>
         <div className="flex items-center justify-between mb-3">
           <p className="text-sm text-[var(--text-secondary)]">{filtered.length} {t('transactions').toLowerCase()}</p>
-          <p className={`text-sm font-semibold ${totalFiltered >= 0 ? 'text-green-400' : 'text-red-400'}`}>{t('net')}: {formatCurrency(totalFiltered)}</p>
+          <p className={`text-sm font-semibold ${totalFiltered >= 0 ? 'text-green-400' : 'text-red-400'}`}>
+            {t('net')}: {canShowNet ? formatByCurrency(totalFiltered, filteredCurrencies[0] || 'DOP') : 'Multimoneda'}
+          </p>
         </div>
         {loading ? (
           <LoadingSpinner />
@@ -414,7 +450,7 @@ export default function Transactions() {
                 </div>
                 <div className="flex items-center gap-3">
                   <span className={`text-sm font-semibold ${tx.type === 'income' ? 'text-green-400' : 'text-red-400'}`}>
-                    {tx.type === 'income' ? '+' : '-'}{formatCurrency(tx.amount)}
+                    {tx.type === 'income' ? '+' : '-'}{formatByCurrency(tx.amount, tx.currency_code || getAccountCurrency(tx.account_id))}
                   </span>
                   <button onClick={() => handleDelete(tx)} className="text-[var(--text-secondary)] hover:text-red-400 transition-colors p-1">
                     <Trash2 size={15} />

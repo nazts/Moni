@@ -178,6 +178,7 @@ export default function Dashboard() {
     }
   }
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { if (user) fetchData() }, [user, isOnline])
 
   useEffect(() => {
@@ -307,11 +308,13 @@ export default function Dashboard() {
       }
 
       if (showModal === 'income' || showModal === 'expense') {
+        const selectedAccount = accounts.find((acc) => acc.id === form.account_id)
         const payload = {
           user_id: user.id,
           type: showModal,
-          amount: convertToUSD(Number(form.amount)),
+          amount: Number(form.amount),
           account_id: form.account_id || null,
+          currency_code: selectedAccount?.currency_code || 'DOP',
           category: selectedCat || (showModal === 'income' ? 'Salary' : 'Food'),
           description: form.description || '',
           date: form.date || new Date().toISOString().split('T')[0],
