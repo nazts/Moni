@@ -161,7 +161,7 @@ CREATE TABLE IF NOT EXISTS system_settings (
 INSERT INTO system_settings (key, value) VALUES
   ('maintenance_mode', 'false'),
   ('app_name', '"Moni Finance"'),
-  ('default_currency', '"USD"')
+  ('default_currency', '"DOP"')
 ON CONFLICT (key) DO NOTHING;
 
 CREATE TABLE IF NOT EXISTS global_categories (

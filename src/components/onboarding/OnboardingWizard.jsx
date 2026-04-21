@@ -7,7 +7,15 @@ import { ArrowRight, ArrowLeft, CheckCircle2, DollarSign, Calendar, GraduationCa
 import Button from '../ui/Button'
 import Input from '../ui/Input'
 
-const FIXED_CURRENCY = 'DOP'
+const DEFAULT_CURRENCY = 'DOP'
+const SUPPORTED_CURRENCIES = ['DOP', 'USD', 'EUR', 'MXN', 'COP', 'GBP']
+const COUNTRY_TO_CURRENCY = {
+  'República Dominicana': 'DOP',
+  'México': 'MXN',
+  'Colombia': 'COP',
+  'España': 'EUR',
+  'Estados Unidos': 'USD',
+}
 
 const COUNTRIES = [
   'República Dominicana', 'México', 'Colombia', 'España', 'Argentina', 
@@ -57,11 +65,18 @@ export default function OnboardingWizard() {
     ruleSavings: 20,
 
     appLanguage: localStorage.getItem('moni_lang') || 'es',
-    appCurrency: FIXED_CURRENCY,
+    appCurrency: localStorage.getItem('app_curr') || DEFAULT_CURRENCY,
     appTheme: localStorage.getItem('theme') || 'dark',
     pushNotifications: true,
     offlineAutoSync: true,
   })
+
+  useEffect(() => {
+    const suggestedCurrency = COUNTRY_TO_CURRENCY[form.country] || DEFAULT_CURRENCY
+    if (suggestedCurrency !== form.appCurrency && (!form.appCurrency || form.appCurrency === DEFAULT_CURRENCY)) {
+      setForm((prev) => ({ ...prev, appCurrency: suggestedCurrency }))
+    }
+  }, [form.country, form.appCurrency])
 
   // Recalculate auto-budget if needed when passing to step 5
   useEffect(() => {
@@ -122,7 +137,7 @@ export default function OnboardingWizard() {
         student_expenses: Number(form.studentExpenses || 0),
         app_preferences: {
           language: form.appLanguage,
-          currency: FIXED_CURRENCY,
+          currency: form.appCurrency || DEFAULT_CURRENCY,
           theme: form.appTheme,
           push_notifications: form.pushNotifications,
           offline_auto_sync: form.offlineAutoSync,
@@ -163,7 +178,7 @@ export default function OnboardingWizard() {
 
       // 4. Apply app preferences immediately in local runtime.
       localStorage.setItem('moni_lang', form.appLanguage)
-      localStorage.setItem('app_curr', FIXED_CURRENCY)
+      localStorage.setItem('app_curr', form.appCurrency || DEFAULT_CURRENCY)
       localStorage.setItem('theme', form.appTheme)
       window.dispatchEvent(new CustomEvent('moni-theme-sync', { detail: { theme: form.appTheme } }))
 
@@ -386,10 +401,12 @@ export default function OnboardingWizard() {
                   <label className="text-sm text-[var(--text-secondary)] mb-1.5 block">Moneda principal</label>
                   <select
                     className="w-full bg-[rgba(255,255,255,0.05)] border border-[rgba(255,255,255,0.12)] rounded-[10px] px-3 py-3 text-white text-[14px] outline-none"
-                    value={FIXED_CURRENCY}
-                    disabled
+                    value={form.appCurrency}
+                    onChange={(e) => setForm({ ...form, appCurrency: e.target.value })}
                   >
-                    <option value="DOP" className="bg-[#161922]">DOP</option>
+                    {SUPPORTED_CURRENCIES.map((code) => (
+                      <option key={code} value={code} className="bg-[#161922]">{code}</option>
+                    ))}
                   </select>
                 </div>
 

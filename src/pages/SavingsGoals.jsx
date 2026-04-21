@@ -388,7 +388,7 @@ export default function SavingsGoals() {
           <div className="action-shell-soft p-3 mb-2 flex gap-3">
             <span className="text-[16px]">⚠️</span>
             <p className="text-[12px] text-[var(--text-secondary)] leading-relaxed">
-              El monto se actualizará usando tu moneda global actual (<strong className="text-[var(--accent)]">{currency}</strong>). Si cambiaste tu moneda recientemente, asegúrate de escribir el valor equivalente correcto.
+              El monto se guardará exactamente como lo escribas en <strong className="text-[var(--accent)]">{currency}</strong>, sin conversión automática a USD.
             </p>
           </div>
           <Input label={t('new_target_amount') || 'Nuevo monto'} type="number" step="0.01" min="0.01" placeholder="0.00" value={editAmount} onChange={e => setEditAmount(e.target.value)} autoFocus required />
