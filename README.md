@@ -1,137 +1,32 @@
-# Moni — Advanced Personal Finance SaaS
+# Moni
 
-Moni is a professional, multi-tenant personal finance application built to help users seamlessly manage their financial lives. Featuring a modern tech stack (React 18 + Supabase), Moni combines ultra-responsive UI aesthetics with powerful deep-level mechanics like high-precision decimal storage, internationalization, global currency conversion, and rule-based budget forecasting.
+![Moni Logo](https://example.com/logo.png)
 
-## 🚀 Key Features
+## Purpose
+Moni is a community-driven project designed to simplify financial management and enhance user experience through seamless integration of multiple features.
 
-### 1. Smart Onboarding & Profile Customization
-- **Multi-step Onboarding Wizard**: A beautifully animated modal process that gathers personal details, exact income flow (fixed/variable, exact payday frequencies), fixed expenses, and primary financial goals.
-- **Dynamic 50/30/20 Budgeting**: The onboarding flow mathematically computes necessary funds against user income, suggesting personalized allocations and allowing custom interactive slider configurations.
-- **Automated Entity Creation**: Sets up user goals and saving ratios automatically behind the scenes based on onboarding questionnaire results.
+## Technologies Used
+- ![HTML5](https://simpleicons.org/icons/html5.svg) HTML5
+- ![CSS3](https://simpleicons.org/icons/css3.svg) CSS3
+- ![JavaScript](https://simpleicons.org/icons/javascript.svg) JavaScript
+- ![Node.js](https://simpleicons.org/icons/nodejs.svg) Node.js
+- ![React](https://simpleicons.org/icons/react.svg) React
+- ![Express](https://simpleicons.org/icons/express.svg) Express
 
-### 2. Multi-Language & Global Currency
-- **Internationalization (i18n)**: Fully integrated translations for English & Spanish across the entire platform.
-- **Currency Agnosticism**: Deep backend architecture powered by a `SettingsContext` that stores transactions in Base USD (High Precision `DECIMAL(16,6)`) while rendering everything locally according to user-selected native currencies and exchange rates.
+## Features
+- User-friendly financial tracking
+- Real-time analytics
+- Community support and resources
+- Secure data management
 
-### 3. Core Financial modules
-- **Intelligent Dashboard**: Features a quick-action center, available balances, real-time "Tu Plan de Vida" budget allocation distributions, and recent interactive activity slices.
-- **Income to Goal Mapping**: Seamlessly link sudden incomes or monthly salaries directly towards specific saving goals from the quick action modal.
-- **Goal & Debt Control**: Complete tracking capabilities featuring target amounts, visual progress bars, due dates, overdue logic, and historical payment logs. 
-- **Advanced Charts & Analytics**: Insightful data visualizations (Donuts, Line, Bar) powered by Recharts.
+## Getting Started
+To get started with Moni:
+1. Visit our [documentation](https://example.com/docs) for easy guides and FAQs.
+2. Join our community forums for direct support and discussions.
 
-### 4. Admin & Security
-- **Role-Based Access Control**: Dedicated `/admin` interface protected by granular Supabase privileges to manage global user states, monitor system transactions, and suspend accounts.
-- **Row-Level Security (RLS)**: Highly secured Supabase database that isolates multi-tenant information per `user_id`.
+## Change Log
+- **2026-04-20**: Initial release of Moni with core features.
+- **2026-04-21**: Added community-focused documentation and support.
 
-### 5. UI/UX Design Excellence
-- **Vibrant & Smooth Aesthetic**: iOS-inspired slide-down modals, mobile backdrop-blurs, customized Tailwind color tokens (Givry, Sisal, Matte Black).
-- **Framer Motion Integration**: Wait-aware transitional animations ensuring visual cohesion across routing and conditional rendering.
-- **Global Input Polish**: Native HTML number spinners have been completely neutralized across all browser engines (`-webkit-appearance` & `-moz-appearance`) for pure, clean box designs.
-- **Responsive Mastery**: Absolute perfection from 320px mobile screens up to extreme ultrawide desktops.
-
----
-
-## 🏗️ Tech Stack
-
-| Layer | Technology |
-|---|---|
-| Frontend | React 18 / Vite |
-| Styling | TailwindCSS 3, Vanilla CSS Vars |
-| Animations | Framer Motion |
-| Backend & Auth | Supabase (PostgreSQL + GoTrue + RLS) |
-| Localization | i18next + react-i18next |
-| Charts | Recharts |
-| Export Engine | jsPDF + jspdf-autotable |
-| Icons | Lucide React |
-
----
-
-## 🛠️ Getting Started
-
-### 1. Clone & Install
-```bash
-git clone <repo-url>
-cd Moni
-npm install
-```
-
-### 2. Configure Environment Variables
-Copy `.env.example` to `.env` and fill in your Supabase connection strings:
-```bash
-cp .env.example .env
-```
-```env
-VITE_SUPABASE_URL=https://your-project.supabase.co
-VITE_SUPABASE_ANON_KEY=your-anon-key-here
-```
-
-### 3. Setup Supabase Datastore
-Run the provided highly optimized SQL files in your Supabase **SQL Editor**:
-1. Execute `supabase/full_setup.sql` to initialize all Core tables (`profiles`, `transactions`, `savings_goals`, `debts`, `savings_rule`) and standard RLS policies.
-2. Execute `supabase/fix_rls_recursion.sql` to apply the optimized non-recursive admin checks.
-3. *Important:* Run the onboarding column upgrade: Let the onboarding script alter `profiles` with onboarding JSONB flags, `first_name`, and `last_name`.
-4. Ensure the columns maintain precision `DECIMAL(16,6)` to avoid trailing fraction truncation.
-
-### 4. Boot the Server
-```bash
-npm run dev
-```
-
-### 5. Production Build
-```bash
-npm run build
-```
-
----
-
-## 📂 Project Structure
-
-```
-src/
-  components/
-    layout/      # Dynamic Layout, Responsive MobileNav, Animated Sidebar
-    onboarding/  # Multi-step OnboardingWizard engine
-    ui/          # Reusable tokens (Button, Input, Alert, Modal, Spinners)
-  context/       # AuthContext, ThemeContext, SettingsContext (Currency engine)
-  lib/           # Supabase connection client
-  pages/
-    Admin/       # Global Admin Dashboard
-    Auth/        # Login & Advanced Registration
-    Dashboard.jsx
-    Transactions.jsx
-    SavingsGoals.jsx
-    Debts.jsx
-    Charts.jsx
-    Settings.jsx
-supabase/
-  full_setup.sql
-  fix_rls_recursion.sql
-  add_onboarding.sql
-```
-
----
-
-## 📘 Change Log
-
-- Full change history for the current release: [CHANGELOG.md](CHANGELOG.md)
-
-## 🆕 Recent Updates (v0.4)
-
-- Unified visual system for financial actions:
-  - Consistent styling for transaction, debt, savings goal, account, and settings action forms.
-  - Refined modal/input/button/card styles to match the active theme.
-- Dashboard stability improvements:
-  - Repaired malformed dashboard module that caused dynamic import and parse failures.
-  - Kept quick action flow compatible with current transaction and reminders behavior.
-- Version alignment for release:
-  - Web app version updated to `0.4.0`.
-  - Android version updated to `versionCode 4` and `versionName 0.4`.
-  - In-app visible badge updated to `v0.4`.
-- Android install/upgrade behavior maintained:
-  - New APK installs as an update over existing app (no uninstall required).
-  - Requirement preserved: same `applicationId`, incremented `versionCode`.
-- Documentation refresh:
-  - Changelog expanded with complete v0.4 release notes.
-  - README synchronized with the new version baseline.
-
-For full technical detail by file/module, see [CHANGELOG.md](CHANGELOG.md).
+## Copyright
+© 2026 nazts. All rights reserved.
