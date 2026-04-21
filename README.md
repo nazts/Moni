@@ -1,32 +1,42 @@
 # Moni
 
-![Moni Logo](https://example.com/logo.png)
+## Personal Story
+The journey of developing the Moni app started out of personal necessity. It all began with a simple Telegram bot that helped me manage my daily tasks. As I grew more accustomed to its functionalities, I envisioned turning it into a full-fledged application that could better serve users looking for seamless task management. This transformation sparked my passion for app development, ultimately leading to the creation of Moni.
 
-## Purpose
-Moni is a community-driven project designed to simplify financial management and enhance user experience through seamless integration of multiple features.
+## App Presentation
+Moni is a powerful task management application designed to streamline your daily activities, enhance productivity, and make managing tasks intuitive. Whether you’re a student, a professional, or someone who just wants to stay organized, Moni adapts to your needs and helps you achieve your goals.
 
-## Technologies Used
-- ![HTML5](https://simpleicons.org/icons/html5.svg) HTML5
-- ![CSS3](https://simpleicons.org/icons/css3.svg) CSS3
-- ![JavaScript](https://simpleicons.org/icons/javascript.svg) JavaScript
-- ![Node.js](https://simpleicons.org/icons/nodejs.svg) Node.js
-- ![React](https://simpleicons.org/icons/react.svg) React
-- ![Express](https://simpleicons.org/icons/express.svg) Express
+## Detailed Features
+- **User-Friendly Interface:** An intuitive design that makes navigation easy.
+- **Task Management:** Create, edit, and delete tasks with ease.
+- **Reminders & Notifications:** Never miss a deadline again with our notification system.
+- **Collaboration Tools:** Work on shared tasks with team members seamlessly.
+- **Data Analytics:** Insightful analytics to track your productivity and progress.
+- **Customization:** Personalize your experience with various themes and settings.
 
-## Features
-- User-friendly financial tracking
-- Real-time analytics
-- Community support and resources
-- Secure data management
+## Tech Stack
+- **Frontend:** React <img src="https://cdn.simpleicons.org/react/61DAFB" alt="React" width="16" />
+- **Backend:** Supabase (BaaS) <img src="https://cdn.simpleicons.org/supabase/3ECF8E" alt="Supabase" width="16" />
+- **Database:** PostgreSQL (via Supabase) <img src="https://cdn.simpleicons.org/postgresql/4169E1" alt="PostgreSQL" width="16" />
+- **CSS Framework:** Tailwind CSS <img src="https://cdn.simpleicons.org/tailwindcss/06B6D4" alt="Tailwind CSS" width="16" />
+- **Mobile:** Capacitor <img src="https://cdn.simpleicons.org/capacitor/119EFF" alt="Capacitor" width="16" />
 
-## Getting Started
-To get started with Moni:
-1. Visit our [documentation](https://example.com/docs) for easy guides and FAQs.
-2. Join our community forums for direct support and discussions.
+## Version History
+- **v0.1:** Initial release of the Telegram bot. Provided basic task reminders.  
+  *Problems:* Limited functionalities and no user interface.  
+  *Solutions:* Gathered user feedback to define next steps.
 
-## Change Log
-- **2026-04-20**: Initial release of Moni with core features.
-- **2026-04-21**: Added community-focused documentation and support.
+- **v0.2:** Launch of the mobile application with task creation and editing features.  
+  *Problems:* Sync issues between the app and Telegram bot.  
+  *Solutions:* Implemented better API management to handle data flow.
 
-## Copyright
-© 2026 nazts. All rights reserved.
+- **v0.3:** Added collaboration tools and notifications.  
+  *Problems:* Performance delays during peak usage.  
+  *Solutions:* Optimized database queries and improved server response time.
+
+- **v0.4:** Enhanced analytics for tracking productivity.  
+  *Problems:* User confusion about feature usage.  
+  *Solutions:* Created more detailed user onboarding and FAQs.
+
+## License
+MIT License. © 2026 nazts
