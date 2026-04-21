@@ -10,6 +10,7 @@ import { ErrorBoundary } from './components/ErrorBoundary'
 import Layout from './components/layout/Layout'
 import LoadingSpinner from './components/ui/LoadingSpinner'
 import { hasNotificationPermissionPrompted, markNotificationPermissionPrompted, requestNotificationPermissionIfNeeded } from './lib/systemNotifications'
+import { FEATURE_LOCK_OPTIONS, isFeatureLocked } from './lib/featureLocks'
 
 const Login = lazy(() => import('./pages/Auth/Login'))
 const Register = lazy(() => import('./pages/Auth/Register'))
@@ -45,6 +46,31 @@ function PublicRoute({ children }) {
   return children
 }
 
+function FeatureProtectedRoute({ featureKey, children }) {
+  const { profile, isAdmin } = useAuth()
+
+  if (isAdmin || !featureKey) {
+    return children
+  }
+
+  if (!isFeatureLocked(profile, featureKey)) {
+    return children
+  }
+
+  const feature = FEATURE_LOCK_OPTIONS.find((item) => item.key === featureKey)
+
+  return (
+    <div className="min-h-[45vh] flex items-center justify-center px-4">
+      <div className="max-w-md w-full text-center rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6">
+        <h2 className="text-xl font-semibold text-[var(--text-primary)]">Funcion bloqueada</h2>
+        <p className="text-sm text-[var(--text-secondary)] mt-2">
+          {`La funcion ${feature?.label || 'seleccionada'} ha sido bloqueada por el administrador.`}
+        </p>
+      </div>
+    </div>
+  )
+}
+
 function AppRoutes() {
   const location = useLocation()
   return (
@@ -54,13 +80,13 @@ function AppRoutes() {
           <Route path="/login" element={<PublicRoute><Login /></PublicRoute>} />
           <Route path="/register" element={<PublicRoute><Register /></PublicRoute>} />
           <Route path="/" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
-          <Route path="/accounts" element={<ProtectedRoute><Accounts /></ProtectedRoute>} />
-          <Route path="/transactions" element={<ProtectedRoute><Transactions /></ProtectedRoute>} />
-          <Route path="/savings" element={<ProtectedRoute><SavingsGoals /></ProtectedRoute>} />
-          <Route path="/debts" element={<ProtectedRoute><Debts /></ProtectedRoute>} />
-          <Route path="/charts" element={<ProtectedRoute><Charts /></ProtectedRoute>} />
-          <Route path="/report" element={<ProtectedRoute><Report /></ProtectedRoute>} />
-          <Route path="/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
+          <Route path="/accounts" element={<ProtectedRoute><FeatureProtectedRoute featureKey="accounts"><Accounts /></FeatureProtectedRoute></ProtectedRoute>} />
+          <Route path="/transactions" element={<ProtectedRoute><FeatureProtectedRoute featureKey="transactions"><Transactions /></FeatureProtectedRoute></ProtectedRoute>} />
+          <Route path="/savings" element={<ProtectedRoute><FeatureProtectedRoute featureKey="savings"><SavingsGoals /></FeatureProtectedRoute></ProtectedRoute>} />
+          <Route path="/debts" element={<ProtectedRoute><FeatureProtectedRoute featureKey="debts"><Debts /></FeatureProtectedRoute></ProtectedRoute>} />
+          <Route path="/charts" element={<ProtectedRoute><FeatureProtectedRoute featureKey="charts"><Charts /></FeatureProtectedRoute></ProtectedRoute>} />
+          <Route path="/report" element={<ProtectedRoute><FeatureProtectedRoute featureKey="report"><Report /></FeatureProtectedRoute></ProtectedRoute>} />
+          <Route path="/settings" element={<ProtectedRoute><FeatureProtectedRoute featureKey="settings"><Settings /></FeatureProtectedRoute></ProtectedRoute>} />
           <Route path="/admin" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
           <Route path="*" element={<Navigate to="/" />} />
         </Routes>

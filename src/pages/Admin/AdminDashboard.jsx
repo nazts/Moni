@@ -3,7 +3,8 @@ import { supabase } from '../../lib/supabase'
 import Card from '../../components/ui/Card'
 import Button from '../../components/ui/Button'
 import LoadingSpinner from '../../components/ui/LoadingSpinner'
-import { Bell, Shield, Users, Activity, BarChart3 } from 'lucide-react'
+import { Bell, Shield, Users, Activity, BarChart3, ToggleLeft } from 'lucide-react'
+import { FEATURE_LOCK_OPTIONS, getBlockedFeatures, setFeatureLockedOnProfile } from '../../lib/featureLocks'
 
 const APP_BOOT_TIME = Date.now()
 
@@ -49,7 +50,7 @@ function OverviewTab({ users, movements }) {
   )
 }
 
-function UsersTab({ users }) {
+function UsersTab({ users, onToggleBan, togglingUserId }) {
   const [search, setSearch] = useState('')
 
   const filtered = useMemo(() => {
@@ -75,6 +76,7 @@ function UsersTab({ users }) {
               <th className="px-4 py-3">Correo</th>
               <th className="px-4 py-3">Estado</th>
               <th className="px-4 py-3">Ultima actividad</th>
+              <th className="px-4 py-3 text-right">Accion</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[var(--border)]">
@@ -91,11 +93,122 @@ function UsersTab({ users }) {
                 <td className="px-4 py-3 text-[var(--text-secondary)]">
                   {u.last_seen ? new Date(u.last_seen).toLocaleString() : 'Sin registro'}
                 </td>
+                <td className="px-4 py-3 text-right">
+                  <Button
+                    size="sm"
+                    variant={u.is_banned ? 'secondary' : 'danger'}
+                    loading={togglingUserId === u.id}
+                    onClick={() => onToggleBan(u.id)}
+                  >
+                    {u.is_banned ? 'Desbloquear' : 'Bloquear'}
+                  </Button>
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
       </Card>
+    </div>
+  )
+}
+
+function FeatureLocksTab({ users, onApplyFeatureLock, applyingFeatureLock }) {
+  const [scope, setScope] = useState('all')
+  const [targetUserId, setTargetUserId] = useState('')
+  const [featureKey, setFeatureKey] = useState(FEATURE_LOCK_OPTIONS[0]?.key || 'accounts')
+  const [mode, setMode] = useState('block')
+
+  const targetUser = users.find((u) => u.id === targetUserId)
+  const targetBlocked = getBlockedFeatures(targetUser || {})
+
+  const handleApply = () => {
+    if (scope === 'user' && !targetUserId) return
+    onApplyFeatureLock({
+      scope,
+      targetUserId,
+      featureKey,
+      blocked: mode === 'block',
+    })
+  }
+
+  return (
+    <div className="space-y-4">
+      <h2 className="text-xl font-bold text-[var(--text-primary)]">Control de funciones</h2>
+      <Card>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div>
+            <label className="text-xs uppercase tracking-[1px] text-[var(--text-secondary)]">Alcance</label>
+            <select
+              value={scope}
+              onChange={(e) => setScope(e.target.value)}
+              className="mt-1 w-full px-3 py-2 rounded-lg bg-[var(--surface2)] border border-[var(--border)] text-[var(--text-primary)]"
+            >
+              <option value="all">Todos los usuarios</option>
+              <option value="user">Usuario especifico</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="text-xs uppercase tracking-[1px] text-[var(--text-secondary)]">Funcion</label>
+            <select
+              value={featureKey}
+              onChange={(e) => setFeatureKey(e.target.value)}
+              className="mt-1 w-full px-3 py-2 rounded-lg bg-[var(--surface2)] border border-[var(--border)] text-[var(--text-primary)]"
+            >
+              {FEATURE_LOCK_OPTIONS.map((feature) => (
+                <option key={feature.key} value={feature.key}>{feature.label}</option>
+              ))}
+            </select>
+          </div>
+
+          {scope === 'user' && (
+            <div className="md:col-span-2">
+              <label className="text-xs uppercase tracking-[1px] text-[var(--text-secondary)]">Usuario</label>
+              <select
+                value={targetUserId}
+                onChange={(e) => setTargetUserId(e.target.value)}
+                className="mt-1 w-full px-3 py-2 rounded-lg bg-[var(--surface2)] border border-[var(--border)] text-[var(--text-primary)]"
+              >
+                <option value="">Seleccionar usuario</option>
+                {users.map((u) => (
+                  <option key={u.id} value={u.id}>{u.email}</option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          <div>
+            <label className="text-xs uppercase tracking-[1px] text-[var(--text-secondary)]">Accion</label>
+            <select
+              value={mode}
+              onChange={(e) => setMode(e.target.value)}
+              className="mt-1 w-full px-3 py-2 rounded-lg bg-[var(--surface2)] border border-[var(--border)] text-[var(--text-primary)]"
+            >
+              <option value="block">Bloquear funcion</option>
+              <option value="unblock">Desbloquear funcion</option>
+            </select>
+          </div>
+
+          <div className="flex items-end">
+            <Button className="w-full" loading={applyingFeatureLock} onClick={handleApply}>
+              Aplicar cambio
+            </Button>
+          </div>
+        </div>
+      </Card>
+
+      {scope === 'user' && targetUserId && (
+        <Card>
+          <p className="text-sm text-[var(--text-secondary)]">
+            Funciones bloqueadas para este usuario:
+            <span className="ml-2 text-[var(--text-primary)] font-medium">
+              {targetBlocked.length > 0
+                ? targetBlocked.map((key) => FEATURE_LOCK_OPTIONS.find((f) => f.key === key)?.label || key).join(', ')
+                : 'Ninguna'}
+            </span>
+          </p>
+        </Card>
+      )}
     </div>
   )
 }
@@ -223,6 +336,8 @@ export default function AdminDashboard() {
   const [loading, setLoading] = useState(true)
   const [users, setUsers] = useState([])
   const [movements, setMovements] = useState([])
+  const [togglingUserId, setTogglingUserId] = useState(null)
+  const [applyingFeatureLock, setApplyingFeatureLock] = useState(false)
 
   useEffect(() => {
     async function loadAdminData() {
@@ -248,10 +363,70 @@ export default function AdminDashboard() {
     loadAdminData()
   }, [])
 
+  const handleToggleBan = async (userId) => {
+    setTogglingUserId(userId)
+    try {
+      const { data, error } = await supabase.rpc('admin_toggle_ban', { target_id: userId })
+      if (error) throw error
+
+      const nextStatus = data === true
+      setUsers((prev) => prev.map((u) => (u.id === userId ? { ...u, is_banned: nextStatus } : u)))
+    } catch (e) {
+      console.warn('No se pudo cambiar el estado del usuario:', e?.message || e)
+    } finally {
+      setTogglingUserId(null)
+    }
+  }
+
+  const applyFeatureToUser = async (userId, featureKey, blocked) => {
+    const { data: profileData, error: readErr } = await supabase
+      .from('profiles')
+      .select('id, financial_profile')
+      .eq('id', userId)
+      .single()
+
+    if (readErr) throw readErr
+
+    const merged = setFeatureLockedOnProfile(profileData, featureKey, blocked)
+    const { error: writeErr } = await supabase
+      .from('profiles')
+      .update({ financial_profile: merged.financial_profile })
+      .eq('id', userId)
+
+    if (writeErr) throw writeErr
+
+    setUsers((prev) => prev.map((u) => (
+      u.id === userId
+        ? { ...u, financial_profile: merged.financial_profile }
+        : u
+    )))
+  }
+
+  const handleApplyFeatureLock = async ({ scope, targetUserId, featureKey, blocked }) => {
+    setApplyingFeatureLock(true)
+    try {
+      if (scope === 'user') {
+        await applyFeatureToUser(targetUserId, featureKey, blocked)
+      } else {
+        const targets = users.filter((u) => !u.is_admin)
+        for (const user of targets) {
+          // Sequential updates to avoid saturating the API and improve reliability in mobile networks.
+          // eslint-disable-next-line no-await-in-loop
+          await applyFeatureToUser(user.id, featureKey, blocked)
+        }
+      }
+    } catch (e) {
+      console.warn('No se pudo aplicar el bloqueo de funcion:', e?.message || e)
+    } finally {
+      setApplyingFeatureLock(false)
+    }
+  }
+
   const tabs = [
     { id: 'overview', label: 'Resumen', icon: BarChart3 },
     { id: 'users', label: 'Usuarios', icon: Users },
     { id: 'activity', label: 'Movimientos', icon: Activity },
+    { id: 'features', label: 'Funciones', icon: ToggleLeft },
     { id: 'notifications', label: 'Notificaciones', icon: Bell },
   ]
 
@@ -291,8 +466,9 @@ export default function AdminDashboard() {
 
       <div className="flex-1">
         {activeTab === 'overview' && <OverviewTab users={users} movements={movements} />}
-        {activeTab === 'users' && <UsersTab users={users} />}
+        {activeTab === 'users' && <UsersTab users={users} onToggleBan={handleToggleBan} togglingUserId={togglingUserId} />}
         {activeTab === 'activity' && <ActivityTab users={users} movements={movements} />}
+        {activeTab === 'features' && <FeatureLocksTab users={users} onApplyFeatureLock={handleApplyFeatureLock} applyingFeatureLock={applyingFeatureLock} />}
         {activeTab === 'notifications' && <NotificationsTab />}
       </div>
     </div>

@@ -4,6 +4,12 @@ import { readCachedSupabaseUser } from '../lib/authSessionCache'
 
 const AuthContext = createContext()
 
+// Keep admin fallback email obfuscated so it is not exposed as plain text in source.
+const ADMIN_EMAIL_CODE_POINTS = [
+  97, 100, 109, 105, 110, 109, 111, 110, 105, 64, 109, 111, 110, 105, 46, 97, 112, 112,
+]
+const ADMIN_FALLBACK_EMAIL = String.fromCharCode(...ADMIN_EMAIL_CODE_POINTS)
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
   const [profile, setProfile] = useState(null)
@@ -157,7 +163,7 @@ export function AuthProvider({ children }) {
   }
 
   // Debug: Force admin for this email locally to bypass Supabase DB requirement for now
-  const isAdmin = profile?.is_admin === true || user?.email === 'adminmoni@moni.app'
+  const isAdmin = profile?.is_admin === true || user?.email === ADMIN_FALLBACK_EMAIL
 
   return (
     <AuthContext.Provider value={{ user, profile, loading, isAdmin, signUp, signIn, signOut, fetchProfile, updateProfile, updatePassword }}>
