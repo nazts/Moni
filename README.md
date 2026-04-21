@@ -38,5 +38,9 @@ Moni is a powerful task management application designed to streamline your daily
   *Problems:* User confusion about feature usage.  
   *Solutions:* Created more detailed user onboarding and FAQs.
 
+- **v0.4.1:** Offline mode optimization & currency selection at signup.
+  *Problems:* Users had to perform manual currency conversions, offline functionality was limited.
+  *Solutions:* Removed currency conversion feature and implemented native currency selection during account creation, allowing users to set their preferred currency once without requiring conversions.
+
 ## License
 MIT License. © 2026 nazts
