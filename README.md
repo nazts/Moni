@@ -42,5 +42,9 @@ Moni is a powerful task management application designed to streamline your daily
   *Problems:* Users had to perform manual currency conversions, offline functionality was limited.
   *Solutions:* Removed currency conversion feature and implemented native currency selection during account creation, allowing users to set their preferred currency once without requiring conversions.
 
+- **v0.4.1.1:** APK build pipeline updated for GitHub Actions runtime compatibility.
+  *Problems:* The Android build workflow used action versions tied to deprecated Node.js 20 runtime warnings on GitHub Actions runners.
+  *Solutions:* Updated the APK workflow action versions to releases compatible with Node.js 24 and removed the temporary runtime-forcing workaround to keep CI stable.
+
 ## License
 MIT License. © 2026 nazts
