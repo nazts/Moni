@@ -7,6 +7,7 @@ import { motion } from 'framer-motion'
 import Input from '../../components/ui/Input'
 import Button from '../../components/ui/Button'
 import Alert from '../../components/ui/Alert'
+import LogoMark from '../../components/ui/LogoMark'
 import { Sun, Moon, ShieldCheck, Sparkles, ArrowRight } from 'lucide-react'
 
 export default function Login() {
@@ -50,6 +51,9 @@ export default function Login() {
             transition={{ delay: 0.18, type: 'spring', stiffness: 220, damping: 18 }}
             className="relative z-10"
           >
+            <div className="inline-flex items-center justify-center mb-5">
+              <LogoMark sizeClassName="w-14 h-14 rounded-[18px]" letterClassName="text-[22px]" />
+            </div>
             <div className="inline-flex items-center gap-2 rounded-full px-3 py-1.5 border border-[var(--border)] bg-[var(--surface)] text-[11px] uppercase tracking-[1.2px] text-[var(--text-secondary)] mb-5">
               <Sparkles size={13} strokeWidth={1.6} className="text-[var(--accent)]" />
               Nazt Finance

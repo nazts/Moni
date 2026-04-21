@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
+import { markNotificationPermissionPrompted, requestNotificationPermissionIfNeeded } from '../../lib/systemNotifications'
 import { ArrowRight, ArrowLeft, CheckCircle2, DollarSign, Calendar, GraduationCap, Target, Plane, Home, Rocket, ChevronRight, PieChart } from 'lucide-react'
 import Button from '../ui/Button'
 import Input from '../ui/Input'
@@ -166,8 +167,9 @@ export default function OnboardingWizard() {
       localStorage.setItem('theme', form.appTheme)
       window.dispatchEvent(new CustomEvent('moni-theme-sync', { detail: { theme: form.appTheme } }))
 
-      if (form.pushNotifications && typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'default') {
-        Notification.requestPermission().catch(() => {})
+      if (form.pushNotifications) {
+        await requestNotificationPermissionIfNeeded()
+        markNotificationPermissionPrompted(user.id)
       }
 
       // Refresh the profile to unmount this wizard

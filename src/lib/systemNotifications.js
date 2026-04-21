@@ -3,6 +3,7 @@ import { Capacitor } from '@capacitor/core'
 const MONI_NOTIFICATION_ID_MIN = 300000
 const MONI_NOTIFICATION_ID_MAX = 399999
 const DAILY_REPORT_NOTIFICATION_ID = 390001
+const NOTIFICATION_PROMPT_PREFIX = 'moni_notification_prompted_'
 
 function isNativeAndroid() {
   return Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android'
@@ -43,6 +44,41 @@ async function ensurePermissions(LocalNotifications) {
   if (status.display === 'granted') return true
   const req = await LocalNotifications.requestPermissions()
   return req.display === 'granted'
+}
+
+export function markNotificationPermissionPrompted(userId) {
+  if (!userId || typeof window === 'undefined') return
+  localStorage.setItem(`${NOTIFICATION_PROMPT_PREFIX}${userId}`, '1')
+}
+
+export function hasNotificationPermissionPrompted(userId) {
+  if (!userId || typeof window === 'undefined') return false
+  return localStorage.getItem(`${NOTIFICATION_PROMPT_PREFIX}${userId}`) === '1'
+}
+
+export async function requestNotificationPermissionIfNeeded() {
+  if (isNativeAndroid()) {
+    try {
+      const LocalNotifications = await getLocalNotificationsPlugin()
+      return ensurePermissions(LocalNotifications)
+    } catch {
+      return false
+    }
+  }
+
+  if (typeof window !== 'undefined' && 'Notification' in window) {
+    if (Notification.permission === 'granted') return true
+    if (Notification.permission === 'denied') return false
+
+    try {
+      const result = await Notification.requestPermission()
+      return result === 'granted'
+    } catch {
+      return false
+    }
+  }
+
+  return false
 }
 
 async function resetMoniNotifications(LocalNotifications) {

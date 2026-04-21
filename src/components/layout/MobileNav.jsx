@@ -111,7 +111,7 @@ export default function MobileNav({ isHidden, onOpenMenu }) {
           boxShadow: '0 12px 26px -18px rgba(0,0,0,0.55)'
         }}>
         <div className="grid grid-cols-5 items-end gap-1">
-          <NavLink to={tabs[0].to} className={({ isActive }) => `relative overflow-hidden min-h-[52px] rounded-xl flex flex-col items-center justify-center gap-1 text-[11px] transition-all duration-200 border ${isActive ? 'text-[var(--text-primary)] border-[var(--border)] shadow-[0_10px_20px_-16px_rgba(0,0,0,0.55)]' : 'text-[var(--text-secondary)] border-transparent'}`}>
+          <NavLink to={tabs[0].to} className={({ isActive }) => `relative overflow-hidden min-h-[52px] rounded-xl flex flex-col items-center justify-center gap-1 text-[11px] transition-all duration-200 border active:scale-[0.98] ${isActive ? 'text-[var(--text-primary)] border-[var(--border)] shadow-[0_10px_20px_-16px_rgba(0,0,0,0.55)]' : 'text-[var(--text-secondary)] border-transparent hover:-translate-y-0.5'}`}>
             {({ isActive }) => (
               <>
                 {isActive && (
@@ -134,7 +134,7 @@ export default function MobileNav({ isHidden, onOpenMenu }) {
             )}
           </NavLink>
 
-          <NavLink to={tabs[1].to} className={({ isActive }) => `relative overflow-hidden min-h-[52px] rounded-xl flex flex-col items-center justify-center gap-1 text-[11px] transition-all duration-200 border ${isActive ? 'text-[var(--text-primary)] border-[var(--border)] shadow-[0_10px_20px_-16px_rgba(0,0,0,0.55)]' : 'text-[var(--text-secondary)] border-transparent'}`}>
+          <NavLink to={tabs[1].to} className={({ isActive }) => `relative overflow-hidden min-h-[52px] rounded-xl flex flex-col items-center justify-center gap-1 text-[11px] transition-all duration-200 border active:scale-[0.98] ${isActive ? 'text-[var(--text-primary)] border-[var(--border)] shadow-[0_10px_20px_-16px_rgba(0,0,0,0.55)]' : 'text-[var(--text-secondary)] border-transparent hover:-translate-y-0.5'}`}>
             {({ isActive }) => (
               <>
                 {isActive && (
@@ -171,7 +171,7 @@ export default function MobileNav({ isHidden, onOpenMenu }) {
             </motion.button>
           </div>
 
-          <NavLink to={tabs[2].to} className={({ isActive }) => `relative overflow-hidden min-h-[52px] rounded-xl flex flex-col items-center justify-center gap-1 text-[11px] transition-all duration-200 border ${isActive ? 'text-[var(--text-primary)] border-[var(--border)] shadow-[0_10px_20px_-16px_rgba(0,0,0,0.55)]' : 'text-[var(--text-secondary)] border-transparent'}`}>
+          <NavLink to={tabs[2].to} className={({ isActive }) => `relative overflow-hidden min-h-[52px] rounded-xl flex flex-col items-center justify-center gap-1 text-[11px] transition-all duration-200 border active:scale-[0.98] ${isActive ? 'text-[var(--text-primary)] border-[var(--border)] shadow-[0_10px_20px_-16px_rgba(0,0,0,0.55)]' : 'text-[var(--text-secondary)] border-transparent hover:-translate-y-0.5'}`}>
             {({ isActive }) => (
               <>
                 {isActive && (
@@ -194,14 +194,15 @@ export default function MobileNav({ isHidden, onOpenMenu }) {
             )}
           </NavLink>
 
-          <button
+          <motion.button
             onClick={onOpenMenu}
-            className="min-h-[52px] rounded-xl flex flex-col items-center justify-center gap-1 text-[11px] transition-colors text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+            whileTap={{ scale: 0.96 }}
+            className="min-h-[52px] rounded-xl flex flex-col items-center justify-center gap-1 text-[11px] transition-colors duration-200 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
             aria-label={t('open_menu') || 'Abrir menu'}
           >
             <Menu size={19} />
             <span className="max-w-[58px] text-[10.5px] leading-none whitespace-nowrap overflow-hidden text-ellipsis">{compactLabel(t('menu') || 'Menu')}</span>
-          </button>
+          </motion.button>
         </div>
       </div>
     </div>

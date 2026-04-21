@@ -5,6 +5,7 @@ import { useSettings } from '../../context/SettingsContext'
 import { useTheme } from '../../context/ThemeContext'
 import { useTranslation } from 'react-i18next'
 import LanguagePicker from '../ui/LanguagePicker'
+import LogoMark from '../ui/LogoMark'
 
 export default function Sidebar({ open, onClose }) {
   const { user, profile, isAdmin, signOut } = useAuth()
@@ -38,10 +39,10 @@ export default function Sidebar({ open, onClose }) {
   const userInitials = user?.email ? user.email.substring(0, 2).toUpperCase() : 'U'
 
   const linkClass = (active) =>
-    `flex items-center gap-[10px] py-[10px] px-5 cursor-pointer text-[13.5px] transition-all duration-150 border-l-2 ${
+    `flex items-center gap-[10px] py-[10px] px-5 cursor-pointer text-[13.5px] transition-all duration-200 border-l-2 active:scale-[0.985] ${
       active
         ? 'text-[var(--sidebar-accent)] border-l-[var(--sidebar-accent)] bg-[rgba(247,225,192,0.08)]'
-        : 'text-[var(--sidebar-muted)] border-l-transparent hover:text-[var(--sidebar-text)] hover:bg-[rgba(247,225,192,0.05)]'
+        : 'text-[var(--sidebar-muted)] border-l-transparent hover:text-[var(--sidebar-text)] hover:bg-[rgba(247,225,192,0.05)] hover:translate-x-0.5'
     }`
 
   return (
@@ -57,11 +58,10 @@ export default function Sidebar({ open, onClose }) {
         <div className="px-3 pt-4 pb-4">
           <div className="flex items-start gap-2">
             <div className="p-3 bg-[rgba(247,225,192,0.05)] rounded-2xl border border-[rgba(247,225,192,0.05)] flex items-center gap-3 flex-1 min-w-0">
-              <div className="w-10 h-10 rounded-xl flex items-center justify-center font-bold text-[18px] shadow-lg"
-                style={{ background: 'var(--sidebar-accent)', color: 'var(--sidebar-bg)' }}>M</div>
+              <LogoMark sizeClassName="w-10 h-10 rounded-xl" className="shadow-none" letterClassName="text-[18px]" />
               <div className="flex flex-col min-w-0">
                 <span className="text-[18px] font-bold tracking-tight leading-none" style={{ color: 'var(--sidebar-text)' }}>Moni</span>
-                <span className="text-[10px] mt-1.5 font-bold uppercase tracking-widest opacity-60" style={{ color: 'var(--sidebar-accent)' }}>v0.4</span>
+                <span className="text-[10px] mt-1.5 font-bold uppercase tracking-widest opacity-60" style={{ color: 'var(--sidebar-accent)' }}>v0.4.1.1</span>
               </div>
             </div>
 
@@ -151,7 +151,7 @@ export default function Sidebar({ open, onClose }) {
             <div className="flex items-center gap-2">
               <button
                 onClick={toggleTheme}
-                className="flex-1 h-9 rounded-xl flex items-center justify-center gap-2 transition-all hover:scale-[1.02] active:scale-[0.98]"
+                className="flex-1 h-9 rounded-xl flex items-center justify-center gap-2 transition-all duration-200 hover:scale-[1.02] active:scale-[0.98]"
                 style={{ background: 'var(--sidebar-bg)', color: 'var(--sidebar-text)', border: '1px solid var(--sidebar-border)' }}
               >
                 {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
@@ -159,13 +159,13 @@ export default function Sidebar({ open, onClose }) {
               </button>
               <button
                 onClick={onClose} // Reached via more menu usually
-                className="lg:hidden w-9 h-9 rounded-xl flex items-center justify-center transition-all bg-[var(--sidebar-bg)] border border-[var(--sidebar-border)] text-[var(--sidebar-muted)]"
+                className="lg:hidden w-9 h-9 rounded-xl flex items-center justify-center transition-all duration-200 bg-[var(--sidebar-bg)] border border-[var(--sidebar-border)] text-[var(--sidebar-muted)] active:scale-[0.96]"
               >
                 <X size={15} />
               </button>
               <button
                 onClick={signOut}
-                className="w-9 h-9 rounded-xl flex items-center justify-center transition-all hover:bg-red-500/10 hover:text-red-500 hover:scale-[1.02] active:scale-[0.98]"
+                className="w-9 h-9 rounded-xl flex items-center justify-center transition-all duration-200 hover:bg-red-500/10 hover:text-red-500 hover:scale-[1.02] active:scale-[0.98]"
                 style={{ background: 'var(--sidebar-bg)', color: 'var(--sidebar-muted)', border: '1px solid var(--sidebar-border)' }}
               >
                 <LogOut size={15} />

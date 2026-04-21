@@ -1,4 +1,4 @@
-import { Suspense, lazy } from 'react'
+import { Suspense, lazy, useEffect } from 'react'
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { ThemeProvider } from './context/ThemeContext'
@@ -9,6 +9,7 @@ import { useLocation } from 'react-router-dom'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import Layout from './components/layout/Layout'
 import LoadingSpinner from './components/ui/LoadingSpinner'
+import { hasNotificationPermissionPrompted, markNotificationPermissionPrompted, requestNotificationPermissionIfNeeded } from './lib/systemNotifications'
 
 const Login = lazy(() => import('./pages/Auth/Login'))
 const Register = lazy(() => import('./pages/Auth/Register'))
@@ -68,6 +69,64 @@ function AppRoutes() {
   )
 }
 
+function BackButtonGuard() {
+  const location = useLocation()
+
+  useEffect(() => {
+    const ensureRootGuard = () => {
+      if (location.pathname !== '/') return
+      if (window.history.state?.moniBackGuard) return
+
+      window.history.pushState(
+        { ...(window.history.state || {}), moniBackGuard: true },
+        '',
+        window.location.href
+      )
+    }
+
+    ensureRootGuard()
+
+    const handlePopState = () => {
+      if (window.location.pathname !== '/') {
+        return
+      }
+
+      ensureRootGuard()
+    }
+
+    window.addEventListener('popstate', handlePopState)
+    return () => window.removeEventListener('popstate', handlePopState)
+  }, [location.pathname])
+
+  return null
+}
+
+function NotificationPermissionGate() {
+  const { user, profile } = useAuth()
+
+  useEffect(() => {
+    if (!user?.id || !profile?.onboarding_completed) return
+    if (hasNotificationPermissionPrompted(user.id)) return
+
+    let cancelled = false
+
+    const prompt = async () => {
+      await requestNotificationPermissionIfNeeded()
+      if (!cancelled) {
+        markNotificationPermissionPrompted(user.id)
+      }
+    }
+
+    prompt()
+
+    return () => {
+      cancelled = true
+    }
+  }, [profile?.onboarding_completed, user?.id])
+
+  return null
+}
+
 export default function App() {
   return (
     <ErrorBoundary>
@@ -77,6 +136,8 @@ export default function App() {
             <AuthProvider>
               <Router>
                 <AppRoutes />
+                <BackButtonGuard />
+                <NotificationPermissionGate />
               </Router>
             </AuthProvider>
           </OfflineQueueProvider>

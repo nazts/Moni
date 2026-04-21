@@ -7,6 +7,7 @@ import { motion } from 'framer-motion'
 import Input from '../../components/ui/Input'
 import Button from '../../components/ui/Button'
 import Alert from '../../components/ui/Alert'
+import LogoMark from '../../components/ui/LogoMark'
 import { Sun, Moon } from 'lucide-react'
 
 export default function Register() {
@@ -59,9 +60,9 @@ export default function Register() {
             initial={{ scale: 0, rotate: -180 }}
             animate={{ scale: 1, rotate: 0 }}
             transition={{ delay: 0.2, type: "spring" }}
-            className="w-12 h-12 rounded-2xl bg-[var(--accent)] flex items-center justify-center mx-auto mb-4"
+            className="mx-auto mb-4 w-fit"
           >
-            <span className="text-white font-bold text-xl">M</span>
+            <LogoMark sizeClassName="w-12 h-12 rounded-2xl" letterClassName="text-[20px]" />
           </motion.div>
           <h1 className="text-2xl font-bold text-[var(--text-primary)]">{t('create_account')}</h1>
           <p className="text-[var(--text-secondary)] mt-1">{t('start_managing')}</p>
