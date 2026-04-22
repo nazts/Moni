@@ -1,15 +1,18 @@
 import { Suspense, lazy, useEffect } from 'react'
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom'
+import { App as CapacitorApp } from '@capacitor/app'
+import { Capacitor } from '@capacitor/core'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { ThemeProvider } from './context/ThemeContext'
 import { SettingsProvider } from './context/SettingsContext'
 import { OfflineQueueProvider } from './context/OfflineQueueContext'
 import { AnimatePresence } from 'framer-motion'
-import { useLocation } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import Layout from './components/layout/Layout'
 import LoadingSpinner from './components/ui/LoadingSpinner'
 import { hasNotificationPermissionPrompted, markNotificationPermissionPrompted, requestNotificationPermissionIfNeeded } from './lib/systemNotifications'
+import { registerPushTokenIfPossible } from './lib/pushNotifications'
 import { FEATURE_LOCK_OPTIONS, isFeatureLocked } from './lib/featureLocks'
 
 const Login = lazy(() => import('./pages/Auth/Login'))
@@ -97,8 +100,13 @@ function AppRoutes() {
 
 function BackButtonGuard() {
   const location = useLocation()
+  const navigate = useNavigate()
 
   useEffect(() => {
+    const isNativeAndroid = Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android'
+    const EXIT_WINDOW_MS = 1600
+    let lastRootBackPressAt = 0
+
     const ensureRootGuard = () => {
       if (location.pathname !== '/') return
       if (window.history.state?.moniBackGuard) return
@@ -120,9 +128,40 @@ function BackButtonGuard() {
       ensureRootGuard()
     }
 
+    const handleHardwareBack = (event) => {
+      if (!isNativeAndroid) return
+
+      if (window.location.pathname !== '/') {
+        event.preventDefault?.()
+        if (window.history.length > 1) {
+          window.history.back()
+        } else {
+          navigate('/')
+        }
+        return
+      }
+
+      const now = Date.now()
+      const canExit = now - lastRootBackPressAt <= EXIT_WINDOW_MS
+
+      if (canExit) {
+        CapacitorApp.exitApp()
+        return
+      }
+
+      // First back press on root: keep app in foreground.
+      event.preventDefault?.()
+      ensureRootGuard()
+      lastRootBackPressAt = now
+    }
+
     window.addEventListener('popstate', handlePopState)
-    return () => window.removeEventListener('popstate', handlePopState)
-  }, [location.pathname])
+    document.addEventListener('backbutton', handleHardwareBack)
+    return () => {
+      window.removeEventListener('popstate', handlePopState)
+      document.removeEventListener('backbutton', handleHardwareBack)
+    }
+  }, [location.pathname, navigate])
 
   return null
 }
@@ -132,15 +171,19 @@ function NotificationPermissionGate() {
 
   useEffect(() => {
     if (!user?.id || !profile?.onboarding_completed) return
-    if (hasNotificationPermissionPrompted(user.id)) return
 
     let cancelled = false
 
     const prompt = async () => {
-      await requestNotificationPermissionIfNeeded()
-      if (!cancelled) {
-        markNotificationPermissionPrompted(user.id)
+      if (!hasNotificationPermissionPrompted(user.id)) {
+        await requestNotificationPermissionIfNeeded()
+        if (!cancelled) {
+          markNotificationPermissionPrompted(user.id)
+        }
       }
+
+      if (cancelled) return
+      await registerPushTokenIfPossible(user.id)
     }
 
     prompt()

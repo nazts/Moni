@@ -15,7 +15,16 @@ import Alert from '../components/ui/Alert'
 import LoadingSpinner from '../components/ui/LoadingSpinner'
 import { useConfirm } from '../components/ui/ConfirmModal'
 
-const defaultForm = { type: 'expense', account_id: '', amount: '', category: '', description: '', date: new Date().toISOString().split('T')[0] }
+const defaultForm = {
+  type: 'expense',
+  account_id: '',
+  amount: '',
+  category: '',
+  description: '',
+  date: new Date().toISOString().split('T')[0],
+  goal_id: '',
+  goal_target_account_id: '',
+}
 const GOAL_CONTRIBUTION_MARKER = '[GOAL_CONTRIBUTION]'
 
 const MERCHANT_CATEGORY_MAP = [
@@ -60,9 +69,15 @@ function parseGoalContribution(description = '') {
   }
 }
 
+function buildGoalContributionDescription(goalName = '', note = '') {
+  const cleanGoalName = String(goalName || '').trim()
+  const cleanNote = String(note || '').trim()
+  return `${GOAL_CONTRIBUTION_MARKER} ${cleanGoalName}${cleanNote ? ` | ${cleanNote}` : ''}`
+}
+
 export default function Transactions() {
   const { user } = useAuth()
-  const { formatCurrency } = useSettings()
+  const { formatCurrency, convertToUSD } = useSettings()
   const { t } = useTranslation()
   const location = useLocation()
   const navigate = useNavigate()
@@ -70,6 +85,7 @@ export default function Transactions() {
 
   const [transactions, setTransactions] = useState([])
   const [accounts, setAccounts] = useState([])
+  const [goals, setGoals] = useState([])
   const [debts, setDebts] = useState([])
   const [loading, setLoading] = useState(true)
   const [showModal, setShowModal] = useState(false)
@@ -82,6 +98,7 @@ export default function Transactions() {
   const [searchQuery, setSearchQuery] = useState('')
   const [showFilters, setShowFilters] = useState(false)
   const [saveFeedback, setSaveFeedback] = useState(null)
+  const [showOfflineOnly, setShowOfflineOnly] = useState(false)
   const { confirmModal, requestConfirm } = useConfirm()
 
   const INCOME_CATEGORIES = [t('cat_salary'), t('cat_freelance'), t('cat_investment'), t('cat_gift'), t('cat_other')]
@@ -101,12 +118,15 @@ export default function Transactions() {
   }
 
   const ACCOUNTS_CACHE_KEY = `accounts_${user?.id}`
+  const GOALS_CACHE_KEY = `goals_${user?.id}`
   const DEBTS_CACHE_KEY = `debts_${user?.id}`
+  const DASH_CACHE_KEY = `dash_${user?.id}`
 
   // Load from cache then fetch remote if online
   async function fetchTransactions() {
     const cachedTx = readRecentTransactionsCache(user?.id)
     const cachedAccounts = localStorage.getItem(ACCOUNTS_CACHE_KEY)
+    const cachedGoals = localStorage.getItem(GOALS_CACHE_KEY)
     const cachedDebts = localStorage.getItem(DEBTS_CACHE_KEY)
     if (cachedTx.length > 0) {
       setTransactions(cachedTx)
@@ -125,14 +145,35 @@ export default function Transactions() {
     }
     if (cachedAccounts) {
       try { setAccounts(JSON.parse(cachedAccounts)) } catch (_e) { /* ignore invalid cache */ }
+    } else if (user?.id) {
+      const offlineAccounts = getOfflineTableData('accounts', user.id)
+      if (offlineAccounts.length > 0) {
+        setAccounts(offlineAccounts)
+        localStorage.setItem(ACCOUNTS_CACHE_KEY, JSON.stringify(offlineAccounts))
+      }
+    }
+    if (cachedGoals) {
+      try { setGoals(JSON.parse(cachedGoals)) } catch (_e) { /* ignore invalid cache */ }
+    } else if (user?.id) {
+      const offlineGoals = getOfflineTableData('savings_goals', user.id)
+      if (offlineGoals.length > 0) {
+        setGoals(offlineGoals)
+        localStorage.setItem(GOALS_CACHE_KEY, JSON.stringify(offlineGoals))
+      }
     }
     if (cachedDebts) {
       try { setDebts(JSON.parse(cachedDebts)) } catch (_e) { /* ignore invalid cache */ }
+    } else if (user?.id) {
+      const offlineDebts = getOfflineTableData('debts', user.id)
+      if (offlineDebts.length > 0) {
+        setDebts(offlineDebts)
+        localStorage.setItem(DEBTS_CACHE_KEY, JSON.stringify(offlineDebts))
+      }
     }
 
     if (!isOnline) { setLoading(false); return }
 
-    const [txRes, accountsRes, debtsRes] = await Promise.all([
+    const [txRes, accountsRes, goalsRes, debtsRes] = await Promise.all([
       supabase
         .from('transactions')
         .select('*')
@@ -144,6 +185,11 @@ export default function Transactions() {
         .eq('user_id', user.id)
         .eq('is_active', true)
         .order('created_at', { ascending: true }),
+      supabase
+        .from('savings_goals')
+        .select('*')
+        .eq('user_id', user.id)
+        .order('created_at', { ascending: false }),
       supabase
         .from('debts')
         .select('*')
@@ -159,6 +205,10 @@ export default function Transactions() {
     if (accountsRes.data) {
       setAccounts(accountsRes.data)
       localStorage.setItem(ACCOUNTS_CACHE_KEY, JSON.stringify(accountsRes.data))
+    }
+    if (goalsRes.data) {
+      setGoals(goalsRes.data)
+      localStorage.setItem(GOALS_CACHE_KEY, JSON.stringify(goalsRes.data))
     }
     if (debtsRes.data) {
       setDebts(debtsRes.data)
@@ -187,21 +237,143 @@ export default function Transactions() {
 
   const validate = () => {
     const e = {}
-    if (accounts.length > 0 && !form.account_id) e.account_id = t('account_required_for_transaction') || 'Selecciona una cuenta'
+    if (!form.account_id) e.account_id = t('account_required_for_transaction') || 'Selecciona una cuenta'
     if (!form.amount || isNaN(form.amount) || Number(form.amount) <= 0) e.amount = t('enter_valid_amount')
     if (!form.category) e.category = t('select_a_category')
     if (!form.date) e.date = t('date_required')
+    if (form.goal_id && !form.goal_target_account_id) e.goal_target_account_id = t('select_goal_target_account') || 'Selecciona la cuenta donde guardaras el ahorro'
+    if (form.goal_id && form.goal_target_account_id && form.goal_target_account_id === form.account_id) e.goal_target_account_id = t('goal_accounts_must_differ') || 'La cuenta origen y la cuenta de ahorro deben ser distintas'
     setErrors(e)
     return Object.keys(e).length === 0
   }
 
+  const applyCreditExpenseDebt = async (account, amountValue) => {
+    if (!account || account.type !== 'credit') return
+
+    const debtMarker = `[CREDIT_ACCOUNT_DEBT] ${account.id}`
+    const existingDebt = debts.find((d) => !d.is_paid && (d.account_id === account.id || String(d.description || '').startsWith(debtMarker)))
+
+    if (existingDebt) {
+      const newAmount = Number(existingDebt.amount || 0) + Number(amountValue)
+      const { offline: debtOffline } = await mutate('debts', 'update', { amount: newAmount }, { column: 'id', value: existingDebt.id })
+      const updatedDebts = debts.map((d) => d.id === existingDebt.id ? { ...d, amount: newAmount } : d)
+      setDebts(updatedDebts)
+      localStorage.setItem(DEBTS_CACHE_KEY, JSON.stringify(updatedDebts))
+      if (debtOffline) {
+        setAlert({ type: 'warning', message: t('saved_offline') || 'Guardado localmente. Se sincronizara al reconectarse.' })
+      }
+      return
+    }
+
+    const debtPayload = {
+      user_id: user.id,
+      creditor: account.name,
+      amount: Number(amountValue),
+      account_id: account.id,
+      description: `${debtMarker} | Consumo de cuenta de credito`,
+      is_paid: false,
+    }
+    const { offline: debtOffline, localId: debtLocalId } = await mutate('debts', 'insert', debtPayload)
+    if (debtOffline) {
+      const updatedDebts = [{ ...debtPayload, id: debtLocalId, _local: true, created_at: new Date().toISOString() }, ...debts]
+      setDebts(updatedDebts)
+      localStorage.setItem(DEBTS_CACHE_KEY, JSON.stringify(updatedDebts))
+      setAlert({ type: 'warning', message: t('saved_offline') || 'Guardado localmente. Se sincronizara al reconectarse.' })
+    }
+  }
+
   const handleAdd = async (e) => {
     e.preventDefault()
+    if (accounts.length === 0) {
+      setAlert({ type: 'error', message: t('function_not_available') || 'Funcion no disponible. Crea una cuenta primero.' })
+      return
+    }
     if (!validate()) return
     setSubmitting(true)
 
+    try {
+
     const selectedAccount = accounts.find((acc) => acc.id === form.account_id)
+    const selectedGoal = goals.find((goal) => goal.id === form.goal_id)
+    const targetGoalAccount = accounts.find((acc) => acc.id === form.goal_target_account_id)
     const accountCurrency = selectedAccount?.currency_code || 'DOP'
+
+    if (form.goal_id && !selectedGoal) {
+      setSubmitting(false)
+      setAlert({ type: 'error', message: t('select_goal') || 'Selecciona una meta valida' })
+      return
+    }
+
+    if (form.goal_id && !targetGoalAccount) {
+      setSubmitting(false)
+      setAlert({ type: 'error', message: t('select_goal_target_account') || 'Selecciona la cuenta donde guardaras el ahorro' })
+      return
+    }
+
+    if (form.goal_id) {
+      const amountValue = Number(form.amount)
+      const detail = buildGoalContributionDescription(selectedGoal.name, form.description)
+      const sourcePayload = {
+        user_id: user.id,
+        type: 'expense',
+        amount: amountValue,
+        account_id: form.account_id || null,
+        currency_code: accountCurrency,
+        category: form.category || t('cat_savings') || 'Ahorro',
+        description: detail,
+        date: form.date,
+      }
+      const targetPayload = {
+        user_id: user.id,
+        type: 'income',
+        amount: amountValue,
+        account_id: targetGoalAccount.id,
+        currency_code: targetGoalAccount.currency_code || 'DOP',
+        category: t('cat_savings') || 'Ahorro',
+        description: detail,
+        date: form.date,
+      }
+
+      const sourceResult = await mutate('transactions', 'insert', sourcePayload)
+      const targetResult = await mutate('transactions', 'insert', targetPayload)
+
+      const goalNewAmount = Number(selectedGoal.current_amount || 0) + convertToUSD(amountValue)
+      const updatedGoals = goals.map((goal) => goal.id === selectedGoal.id ? { ...goal, current_amount: goalNewAmount } : goal)
+      setGoals(updatedGoals)
+      localStorage.setItem(GOALS_CACHE_KEY, JSON.stringify(updatedGoals))
+
+      let goalOffline = false
+      if (!selectedGoal._local) {
+        const goalResult = await mutate('savings_goals', 'update', { current_amount: goalNewAmount }, { column: 'id', value: selectedGoal.id })
+        goalOffline = goalResult.offline
+      }
+
+      if (selectedAccount?.type === 'credit') {
+        await applyCreditExpenseDebt(selectedAccount, amountValue)
+      }
+
+      if (sourceResult.offline || targetResult.offline) {
+        const nowIso = new Date().toISOString()
+        const optimistic = trimRecentTransactions([
+          ...(sourceResult.offline ? [{ ...sourcePayload, id: sourceResult.localId, _local: true, created_at: nowIso }] : []),
+          ...(targetResult.offline ? [{ ...targetPayload, id: targetResult.localId, _local: true, created_at: nowIso }] : []),
+          ...transactions,
+        ])
+        setTransactions(optimistic)
+        writeRecentTransactionsCache(user.id, optimistic)
+      }
+
+      const contributionOffline = sourceResult.offline || targetResult.offline || goalOffline
+      setAlert({ type: contributionOffline ? 'warning' : 'success', message: contributionOffline ? (t('saved_offline') || '¡Guardado localmente! Se sincronizará al reconectarse.') : (t('goal_contribution_saved') || 'Aporte a la meta guardado') })
+      setSaveFeedback(contributionOffline ? 'offline' : 'success')
+      if (!contributionOffline) {
+        fetchTransactions()
+      }
+
+      setShowModal(false)
+      setForm(defaultForm)
+      return
+    }
 
     const payload = {
       user_id: user.id,
@@ -235,69 +407,110 @@ export default function Transactions() {
       fetchTransactions()
     }
 
-    if (form.type === 'expense') {
-      if (selectedAccount?.type === 'credit') {
-        const debtMarker = `[CREDIT_ACCOUNT_DEBT] ${selectedAccount.id}`
-        const existingDebt = debts.find((d) => !d.is_paid && (d.account_id === selectedAccount.id || String(d.description || '').startsWith(debtMarker)))
-
-        if (existingDebt) {
-          const newAmount = Number(existingDebt.amount || 0) + Number(payload.amount)
-          const { offline: debtOffline } = await mutate('debts', 'update', { amount: newAmount }, { column: 'id', value: existingDebt.id })
-          const updatedDebts = debts.map((d) => d.id === existingDebt.id ? { ...d, amount: newAmount } : d)
-          setDebts(updatedDebts)
-          localStorage.setItem(DEBTS_CACHE_KEY, JSON.stringify(updatedDebts))
-          if (debtOffline) {
-            setAlert({ type: 'warning', message: t('saved_offline') || 'Guardado localmente. Se sincronizara al reconectarse.' })
-          }
-        } else {
-          const debtPayload = {
-            user_id: user.id,
-            creditor: selectedAccount.name,
-            amount: Number(payload.amount),
-            account_id: selectedAccount.id,
-            description: `${debtMarker} | Consumo de cuenta de credito`,
-            is_paid: false,
-          }
-          const { offline: debtOffline, localId: debtLocalId } = await mutate('debts', 'insert', debtPayload)
-          if (debtOffline) {
-            const updatedDebts = [{ ...debtPayload, id: debtLocalId, _local: true, created_at: new Date().toISOString() }, ...debts]
-            setDebts(updatedDebts)
-            localStorage.setItem(DEBTS_CACHE_KEY, JSON.stringify(updatedDebts))
-            setAlert({ type: 'warning', message: t('saved_offline') || 'Guardado localmente. Se sincronizara al reconectarse.' })
-          }
-        }
-      }
+    if (form.type === 'expense' && selectedAccount?.type === 'credit') {
+      await applyCreditExpenseDebt(selectedAccount, payload.amount)
     }
 
     setShowModal(false)
     setForm(defaultForm)
-    setSubmitting(false)
+    } catch (error) {
+      console.error('Transactions handleAdd failed:', error)
+      setAlert({ type: 'error', message: t('function_not_available') || 'Funcion no disponible. Intentalo de nuevo.' })
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   const handleDelete = async (tx) => {
     const ok = await requestConfirm(t('delete_transaction_confirm'))
     if (!ok) return
 
+    const contributionMeta = parseGoalContribution(tx.description || '')
+
+    const persistAfterDelete = (remainingTransactions, nextGoals = goals) => {
+      setTransactions(remainingTransactions)
+      writeRecentTransactionsCache(user.id, remainingTransactions)
+      setGoals(nextGoals)
+      localStorage.setItem(GOALS_CACHE_KEY, JSON.stringify(nextGoals))
+
+      const dashRaw = localStorage.getItem(DASH_CACHE_KEY)
+      if (!dashRaw) return
+
+      try {
+        const dash = JSON.parse(dashRaw)
+        const dashTx = Array.isArray(dash.transactions) ? dash.transactions : []
+        const remainingIds = new Set(remainingTransactions.map((item) => item.id))
+        const mergedDashTx = trimRecentTransactions([
+          ...remainingTransactions,
+          ...dashTx.filter((item) => item?.id && remainingIds.has(item.id)),
+        ], 200)
+
+        localStorage.setItem(DASH_CACHE_KEY, JSON.stringify({
+          ...dash,
+          transactions: mergedDashTx,
+          goals: nextGoals,
+        }))
+      } catch {
+        // ignore invalid dashboard cache
+      }
+    }
+
+    const linkedGoal = contributionMeta.isGoalContribution
+      ? goals.find((goal) => goal.name === contributionMeta.goalName)
+      : null
+
+    const linkedTx = contributionMeta.isGoalContribution
+      ? transactions.find((item) => (
+        item.id !== tx.id
+        && item.description === tx.description
+        && Number(item.amount) === Number(tx.amount)
+        && item.date === tx.date
+        && item.type !== tx.type
+      ))
+      : null
+
     // If it's a local-only record, just remove from queue + state
     if (tx._local) {
-      const updated = transactions.filter(t => t.id !== tx.id)
-      setTransactions(updated)
-      writeRecentTransactionsCache(user.id, updated)
+      const idsToRemove = new Set([tx.id, ...(linkedTx ? [linkedTx.id] : [])])
+      const updated = transactions.filter((item) => !idsToRemove.has(item.id))
+
+      let updatedGoals = goals
+      if (linkedGoal) {
+        const nextAmount = Math.max(0, Number(linkedGoal.current_amount || 0) - convertToUSD(Number(tx.amount || 0)))
+        updatedGoals = goals.map((goal) => goal.id === linkedGoal.id ? { ...goal, current_amount: nextAmount } : goal)
+      }
+
+      persistAfterDelete(updated, updatedGoals)
       return
+    }
+
+    if (linkedTx && !linkedTx._local) {
+      await mutate('transactions', 'delete', null, { column: 'id', value: linkedTx.id })
     }
 
     const { offline } = await mutate('transactions', 'delete', null, { column: 'id', value: tx.id })
 
+    if (linkedGoal && !linkedGoal._local) {
+      const nextAmount = Math.max(0, Number(linkedGoal.current_amount || 0) - convertToUSD(Number(tx.amount || 0)))
+      await mutate('savings_goals', 'update', { current_amount: nextAmount }, { column: 'id', value: linkedGoal.id })
+    }
+
+    const idsToRemove = new Set([tx.id, ...(linkedTx ? [linkedTx.id] : [])])
+    const updated = transactions.filter((item) => !idsToRemove.has(item.id))
+
+    let updatedGoals = goals
+    if (linkedGoal) {
+      const nextAmount = Math.max(0, Number(linkedGoal.current_amount || 0) - convertToUSD(Number(tx.amount || 0)))
+      updatedGoals = goals.map((goal) => goal.id === linkedGoal.id ? { ...goal, current_amount: nextAmount } : goal)
+    }
+
+    persistAfterDelete(updated, updatedGoals)
+
     if (offline) {
-      // Optimistic removal
-      const updated = transactions.filter(t => t.id !== tx.id)
-      setTransactions(updated)
-      writeRecentTransactionsCache(user.id, updated)
       setAlert({ type: 'warning', message: t('deleted_offline') || 'Eliminado localmente. Se sincronizará al reconectarse.' })
+    } else if (linkedGoal) {
+      setAlert({ type: 'success', message: t('goal_contribution_deleted') || 'Aporte eliminado y meta actualizada.' })
     } else {
-      const updated = transactions.filter(t => t.id !== tx.id)
-      setTransactions(updated)
-      writeRecentTransactionsCache(user.id, updated)
       setAlert({ type: 'success', message: t('transaction_deleted') })
     }
   }
@@ -305,6 +518,7 @@ export default function Transactions() {
   const categories = form.type === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES
 
   const filtered = transactions.filter(tx => {
+    if (showOfflineOnly && !tx._local) return false
     if (filters.type && tx.type !== filters.type) return false
     if (filters.category && tx.category !== filters.category) return false
     if (filters.account_id && tx.account_id !== filters.account_id) return false
@@ -335,6 +549,7 @@ export default function Transactions() {
   const totalFiltered = filtered.reduce((s, t) => s + (t.type === 'income' ? 1 : -1) * Number(t.amount), 0)
   const filteredCurrencies = [...new Set(filtered.map((tx) => tx.currency_code || getAccountCurrency(tx.account_id) || 'DOP'))]
   const canShowNet = filteredCurrencies.length <= 1
+  const offlinePendingCount = transactions.filter((tx) => tx._local).length
 
   return (
     <div className="space-y-6 px-3 py-4 sm:p-6 pb-28">
@@ -347,7 +562,19 @@ export default function Transactions() {
           <Button variant="secondary" size="sm" onClick={() => setShowFilters(v => !v)}>
             <Filter size={16} className="mr-1" /> {t('filters')}
           </Button>
-          <Button size="sm" onClick={() => { setShowModal(true); setErrors({}); setIsCategoryManual(false); setForm({ ...defaultForm, account_id: accounts.find(a => a.type === 'debit')?.id || accounts[0]?.id || '' }) }}>
+          <Button
+            size="sm"
+            onClick={() => {
+              if (accounts.length === 0) {
+                setAlert({ type: 'error', message: t('function_not_available') || 'Funcion no disponible. Crea una cuenta primero.' })
+                return
+              }
+              setShowModal(true)
+              setErrors({})
+              setIsCategoryManual(false)
+              setForm({ ...defaultForm, account_id: accounts.find(a => a.type === 'debit')?.id || accounts[0]?.id || '' })
+            }}
+          >
             <Plus size={16} className="mr-1" /> {t('add')}
           </Button>
         </div>
@@ -357,6 +584,25 @@ export default function Transactions() {
         <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-zinc-800/60 border border-zinc-700 text-zinc-400 text-xs">
           <WifiOff size={13} /> Sin conexión — los cambios se guardarán localmente
         </div>
+      )}
+
+      {offlinePendingCount > 0 && (
+        <Card>
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+              <p className="text-sm font-medium text-[var(--text-primary)]">{offlinePendingCount} transaccion(es) pendientes de sincronizacion</p>
+              <p className="text-xs text-[var(--text-secondary)]">Se enviaran automaticamente cuando vuelva la conexion.</p>
+            </div>
+            <Button
+              type="button"
+              variant={showOfflineOnly ? 'primary' : 'secondary'}
+              size="sm"
+              onClick={() => setShowOfflineOnly((prev) => !prev)}
+            >
+              {showOfflineOnly ? 'Ver todas' : 'Ver solo offline'}
+            </Button>
+          </div>
+        </Card>
       )}
 
       {alert && <Alert type={alert.type} message={alert.message} onClose={() => setAlert(null)} />}
@@ -423,10 +669,11 @@ export default function Transactions() {
           <div className="divide-y divide-[var(--border)]">
             {filtered.map(tx => {
               const contributionMeta = parseGoalContribution(tx.description || '')
+              const showAsPositive = contributionMeta.isGoalContribution || tx.type === 'income'
               return (
               <div key={tx.id} className="flex items-center justify-between py-3 first:pt-0 last:pb-0">
                 <div className="flex items-center gap-3">
-                  <div className={`w-2 h-2 rounded-full flex-shrink-0 ${tx.type === 'income' ? 'bg-green-400' : 'bg-red-400'}`} />
+                  <div className={`w-2 h-2 rounded-full flex-shrink-0 ${showAsPositive ? 'bg-green-400' : 'bg-red-400'}`} />
                   <div>
                     <div className="flex items-center gap-1.5">
                       <p className="text-sm font-medium text-[var(--text-primary)]">{tx.category}</p>
@@ -449,8 +696,8 @@ export default function Transactions() {
                   </div>
                 </div>
                 <div className="flex items-center gap-3">
-                  <span className={`text-sm font-semibold ${tx.type === 'income' ? 'text-green-400' : 'text-red-400'}`}>
-                    {tx.type === 'income' ? '+' : '-'}{formatByCurrency(tx.amount, tx.currency_code || getAccountCurrency(tx.account_id))}
+                  <span className={`text-sm font-semibold ${showAsPositive ? 'text-green-400' : 'text-red-400'}`}>
+                    {showAsPositive ? '+' : '-'}{formatByCurrency(tx.amount, tx.currency_code || getAccountCurrency(tx.account_id))}
                   </span>
                   <button onClick={() => handleDelete(tx)} className="text-[var(--text-secondary)] hover:text-red-400 transition-colors p-1">
                     <Trash2 size={15} />
@@ -513,6 +760,37 @@ export default function Transactions() {
             }}
           />
           <Input label={t('date')} type="date" value={form.date} onChange={e => setForm(f => ({...f, date: e.target.value}))} error={errors.date} />
+
+          <div>
+            <label className="text-sm text-[var(--text-secondary)] mb-1 block uppercase tracking-[1px]">{t('assign_to_goal') || 'Vincular a Meta (Opcional)'}</label>
+            <select className="action-input w-full px-3 py-2.5 text-sm outline-none" value={form.goal_id} onChange={e => setForm(f => ({...f, goal_id: e.target.value, goal_target_account_id: ''}))}>
+              <option value="">{t('none') || 'Ninguna'}</option>
+              {goals.map(goal => (
+                <option key={goal.id} value={goal.id}>{goal.name}</option>
+              ))}
+            </select>
+          </div>
+
+          {form.goal_id && (
+            <>
+              <div>
+                <label className="text-sm text-[var(--text-secondary)] mb-1 block uppercase tracking-[1px]">{t('goal_target_account') || 'Cuenta destino de ahorro'}</label>
+                <select
+                  className={`action-input w-full px-3 py-2.5 text-sm outline-none ${errors.goal_target_account_id ? 'border-[var(--red)]' : ''}`}
+                  value={form.goal_target_account_id}
+                  onChange={e => setForm(f => ({...f, goal_target_account_id: e.target.value}))}
+                >
+                  <option value="">{t('select_account') || 'Seleccionar cuenta'}</option>
+                  {accounts
+                    .filter((a) => a.id !== form.account_id)
+                    .map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+                </select>
+                {errors.goal_target_account_id && <p className="text-xs text-red-500 mt-1">{errors.goal_target_account_id}</p>}
+              </div>
+              <p className="action-helper">{t('goal_link_contribution_hint') || 'Si eliges una meta, el monto se guarda como aporte y no como ingreso adicional.'}</p>
+            </>
+          )}
+
           <div className="flex gap-3 pt-2">
             <Button type="button" variant="secondary" className="flex-1" onClick={() => setShowModal(false)}>{t('cancel')}</Button>
             <Button type="submit" className="flex-1" loading={submitting}>{t('add_transaction_btn')}</Button>

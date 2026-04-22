@@ -76,6 +76,12 @@ function parseGoalContribution(description = '') {
   }
 }
 
+function buildGoalContributionDescription(goalName = '', note = '') {
+  const cleanGoalName = String(goalName || '').trim()
+  const cleanNote = String(note || '').trim()
+  return `${GOAL_CONTRIBUTION_PREFIX}${cleanGoalName}${cleanNote ? ` | ${cleanNote}` : ''}`
+}
+
 export default function Dashboard() {
   const { user, profile } = useAuth()
   const { formatCurrency, convertToUSD } = useSettings()
@@ -100,6 +106,7 @@ export default function Dashboard() {
   const [isCategoryManual, setIsCategoryManual] = useState(false)
   const [selectedAccountId, setSelectedAccountId] = useState('all')
   const [saveFeedback, setSaveFeedback] = useState(null)
+  const [showPaymentReminderBanner, setShowPaymentReminderBanner] = useState(false)
 
   const DASH_CACHE_KEY = `dash_${user?.id}`
 
@@ -186,6 +193,17 @@ export default function Dashboard() {
     const timer = setTimeout(() => setSaveFeedback(null), 1400)
     return () => clearTimeout(timer)
   }, [saveFeedback])
+
+  useEffect(() => {
+    if (paymentReminders.length === 0) {
+      setShowPaymentReminderBanner(false)
+      return
+    }
+
+    setShowPaymentReminderBanner(true)
+    const timer = setTimeout(() => setShowPaymentReminderBanner(false), 5000)
+    return () => clearTimeout(timer)
+  }, [paymentReminders.length])
 
   const accountCards = [
     {
@@ -284,12 +302,23 @@ export default function Dashboard() {
     }
   }
 
+  const getAccountName = (accountId) => {
+    if (!accountId) return t('unassigned_account') || 'Sin cuenta'
+    const account = accounts.find((item) => item.id === accountId)
+    return account?.name || (t('unknown_account') || 'Cuenta')
+  }
+
   useEffect(() => {
     const quickAction = location.state?.quickAction
     if (!quickAction) return
     if (['income', 'expense', 'goal', 'debt'].includes(quickAction)) {
       setShowModal(quickAction)
-      setForm({ date: new Date().toISOString().split('T')[0], account_id: defaultTransactionAccountId })
+      setForm({
+        date: new Date().toISOString().split('T')[0],
+        account_id: defaultTransactionAccountId,
+        goal_id: '',
+        goal_target_account_id: '',
+      })
       setSelectedCat('')
       setIsCategoryManual(false)
     }
@@ -302,13 +331,89 @@ export default function Dashboard() {
     let offlineSaved = false
 
     try {
-      if ((showModal === 'income' || showModal === 'expense') && accounts.length > 0 && !form.account_id) {
+      if ((showModal === 'income' || showModal === 'expense') && accounts.length === 0) {
+        setAlert({ type: 'error', message: t('function_not_available') || 'Funcion no disponible. Crea una cuenta primero.' })
+        return
+      }
+
+      if ((showModal === 'income' || showModal === 'expense') && !form.account_id) {
         setAlert({ type: 'error', message: t('account_required_for_transaction') || 'Selecciona una cuenta para continuar.' })
         return
       }
 
       if (showModal === 'income' || showModal === 'expense') {
         const selectedAccount = accounts.find((acc) => acc.id === form.account_id)
+        const selectedGoal = goals.find((goal) => goal.id === form.goal_id)
+        const targetGoalAccount = accounts.find((acc) => acc.id === form.goal_target_account_id)
+
+        if (form.goal_id) {
+          if (!selectedGoal) {
+            setAlert({ type: 'error', message: t('select_goal') || 'Selecciona una meta valida.' })
+            return
+          }
+          if (!form.goal_target_account_id) {
+            setAlert({ type: 'error', message: t('select_goal_target_account') || 'Selecciona la cuenta donde guardaras el ahorro.' })
+            return
+          }
+          if (!targetGoalAccount) {
+            setAlert({ type: 'error', message: t('select_goal_target_account') || 'Selecciona la cuenta donde guardaras el ahorro.' })
+            return
+          }
+          if (form.goal_target_account_id === form.account_id) {
+            setAlert({ type: 'error', message: t('goal_accounts_must_differ') || 'La cuenta origen y la cuenta de ahorro deben ser distintas.' })
+            return
+          }
+
+          const amountValue = Number(form.amount)
+          const detail = buildGoalContributionDescription(selectedGoal.name, form.description)
+          const sourceCategory = selectedCat || 'Savings'
+          const sourcePayload = {
+            user_id: user.id,
+            type: 'expense',
+            amount: amountValue,
+            account_id: form.account_id,
+            currency_code: selectedAccount?.currency_code || 'DOP',
+            category: sourceCategory,
+            description: detail,
+            date: form.date || new Date().toISOString().split('T')[0],
+          }
+          const targetPayload = {
+            user_id: user.id,
+            type: 'income',
+            amount: amountValue,
+            account_id: form.goal_target_account_id,
+            currency_code: targetGoalAccount.currency_code || 'DOP',
+            category: 'Savings',
+            description: detail,
+            date: form.date || new Date().toISOString().split('T')[0],
+          }
+
+          const sourceResult = await mutate('transactions', 'insert', sourcePayload)
+          const targetResult = await mutate('transactions', 'insert', targetPayload)
+
+          const newGoalAmount = Number(selectedGoal.current_amount || 0) + convertToUSD(amountValue)
+          const updatedGoals = goals.map((goal) => goal.id === selectedGoal.id ? { ...goal, current_amount: newGoalAmount } : goal)
+          setGoals(updatedGoals)
+          persistDashCache({ goals: updatedGoals })
+
+          if (!selectedGoal._local) {
+            const goalResult = await mutate('savings_goals', 'update', { current_amount: newGoalAmount }, { column: 'id', value: selectedGoal.id })
+            offlineSaved = sourceResult.offline || targetResult.offline || goalResult.offline
+          } else {
+            offlineSaved = sourceResult.offline || targetResult.offline
+          }
+
+          if (sourceResult.offline || targetResult.offline) {
+            const nowIso = new Date().toISOString()
+            const optimistic = [
+              ...(sourceResult.offline ? [{ ...sourcePayload, id: sourceResult.localId, _local: true, created_at: nowIso }] : []),
+              ...(targetResult.offline ? [{ ...targetPayload, id: targetResult.localId, _local: true, created_at: nowIso }] : []),
+              ...transactions,
+            ]
+            setTransactions(optimistic)
+            persistDashCache({ transactions: optimistic })
+          }
+        } else {
         const payload = {
           user_id: user.id,
           type: showModal,
@@ -325,6 +430,7 @@ export default function Dashboard() {
           const updated = [{ ...payload, id: localId, _local: true, created_at: new Date().toISOString() }, ...transactions]
           setTransactions(updated)
           persistDashCache({ transactions: updated })
+        }
         }
       } else if (showModal === 'goal') {
         const payload = {
@@ -367,6 +473,9 @@ export default function Dashboard() {
       setForm({})
       setSelectedCat('')
       if (!offlineSaved) fetchData()
+    } catch (error) {
+      console.error('Dashboard quick submit failed:', error)
+      setAlert({ type: 'error', message: t('function_not_available') || 'Funcion no disponible. Intentalo de nuevo.' })
     } finally {
       setSubmitting(false)
     }
@@ -378,6 +487,9 @@ export default function Dashboard() {
   const userName = profile?.first_name || user?.email?.split('@')[0] || 'User'
   const hour = now.getHours()
   const greetingText = hour < 12 ? t('good_morning') : hour < 18 ? t('good_afternoon') : t('good_evening')
+  const nextReminder = paymentReminders
+    .filter((item) => !item?.is_done)
+    .sort((a, b) => new Date(a?.due_date || 0).getTime() - new Date(b?.due_date || 0).getTime())[0]
 
   return (
     <div className="flex flex-col min-h-full">
@@ -387,12 +499,22 @@ export default function Dashboard() {
 
       {alert && <div className="px-3 mt-4 sm:px-7"><Alert type={alert.type} message={alert.message} onClose={() => setAlert(null)} /></div>}
 
-      {paymentReminders.length > 0 && (
+      {showPaymentReminderBanner && paymentReminders.length > 0 && (
         <div className="mx-3 mt-4 sm:mx-7 rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-3.5">
           <div className="flex items-center gap-2 mb-2.5">
             <BellRing size={15} className="text-[var(--accent)]" />
             <span className="text-[12px] uppercase tracking-[1px] text-[var(--text-secondary)]">{t('payment_reminders') || 'Recordatorios de pago'}</span>
           </div>
+          <p className="text-[13px] text-[var(--text-primary)] font-medium">
+            {paymentReminders.length === 1
+              ? (t('due_soon') || 'Tienes un pago pendiente por realizar pronto.')
+              : `${paymentReminders.length} ${(t('payment_reminders') || 'Recordatorios de pago').toLowerCase()} activos.`}
+          </p>
+          {nextReminder && (
+            <p className="text-[12px] text-[var(--text-secondary)] mt-1">
+              {(t('next') || 'Proximo')}: {nextReminder.title || (t('payment') || 'Pago')} · {(t('due') || 'Vence')}: {new Date(nextReminder.due_date).toLocaleDateString()}
+            </p>
+          )}
         </div>
       )}
 
@@ -440,16 +562,27 @@ export default function Dashboard() {
           <div className="flex flex-col gap-2">
             {filteredTransactions.slice(0, 15).map(tx => {
               const contributionMeta = parseGoalContribution(tx.description || '')
+              const showAsPositive = contributionMeta.isGoalContribution || tx.type === 'income'
+              const typeLabel = contributionMeta.isGoalContribution
+                ? (t('goal_contribution_tag') || 'Aporte a meta')
+                : (tx.type === 'income' ? (t('income') || 'Ingreso') : (t('expense') || 'Gasto'))
               return (
                 <div key={tx.id} className="flex items-center gap-3 px-3.5 py-3 bg-[var(--surface)] border border-[var(--border)] rounded-[12px]">
-                  <div className="w-9 h-9 rounded-[10px] flex items-center justify-center flex-shrink-0" style={{ background: tx.type === 'income' ? 'rgba(52,199,89,0.12)' : 'rgba(255,69,58,0.1)' }}>
+                  <div className="w-9 h-9 rounded-[10px] flex items-center justify-center flex-shrink-0" style={{ background: showAsPositive ? 'rgba(52,199,89,0.12)' : 'rgba(255,69,58,0.1)' }}>
                     {getCategoryIcon(tx.category)}
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="text-[13px] text-[var(--text-primary)] font-medium truncate">{contributionMeta.displayDescription || tx.category}</div>
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
+                      <span className={`text-[10px] px-1.5 py-0.5 rounded border ${showAsPositive ? 'text-[#34c759] border-[rgba(52,199,89,0.35)] bg-[rgba(52,199,89,0.12)]' : 'text-[#ff453a] border-[rgba(255,69,58,0.35)] bg-[rgba(255,69,58,0.12)]'}`}>
+                        {typeLabel}
+                      </span>
+                      <span className="text-[11px] text-[var(--text-secondary)]">{t('account') || 'Cuenta'}: {getAccountName(tx.account_id)}</span>
+                      <span className="text-[11px] text-[var(--text-secondary)]">{new Date(tx.date).toLocaleDateString()}</span>
+                    </div>
                   </div>
-                  <div className={`text-[14px] font-semibold ${tx.type === 'income' ? 'text-[var(--green)]' : 'text-[var(--red)]'}`}>
-                    {tx.type === 'income' ? '+' : '-'}{formatCurrency(tx.amount)}
+                  <div className={`text-[14px] font-semibold ${showAsPositive ? 'text-[var(--green)]' : 'text-[var(--red)]'}`}>
+                    {showAsPositive ? '+' : '-'}{formatCurrency(tx.amount)}
                   </div>
                 </div>
               )
@@ -529,11 +662,53 @@ export default function Dashboard() {
                   </div>
                 ))}
 
+                {(showModal === 'income' || showModal === 'expense') && (
+                  <>
+                    <div>
+                      <label className="text-[11px] text-[var(--text-secondary)] uppercase tracking-[1px] mb-1.5 block">{t('assign_to_goal') || 'Vincular a Meta (Opcional)'}</label>
+                      <select
+                        value={form.goal_id || ''}
+                        onChange={(e) => setForm((f) => ({ ...f, goal_id: e.target.value, goal_target_account_id: '' }))}
+                        className="action-input w-full px-3.5 py-2.5 text-[14px] outline-none"
+                      >
+                        <option value="">{t('none') || 'Ninguna'}</option>
+                        {goals.map((goal) => <option key={goal.id} value={goal.id}>{goal.name}</option>)}
+                      </select>
+                    </div>
+
+                    {form.goal_id && (
+                      <>
+                        <div>
+                          <label className="text-[11px] text-[var(--text-secondary)] uppercase tracking-[1px] mb-1.5 block">{t('goal_target_account') || 'Cuenta destino de ahorro'}</label>
+                          <select
+                            value={form.goal_target_account_id || ''}
+                            onChange={(e) => setForm((f) => ({ ...f, goal_target_account_id: e.target.value }))}
+                            className="action-input w-full px-3.5 py-2.5 text-[14px] outline-none"
+                          >
+                            <option value="">{t('select_account') || 'Seleccionar cuenta'}</option>
+                            {accounts
+                              .filter((account) => account.id !== form.account_id)
+                              .map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}
+                          </select>
+                        </div>
+                        <p className="text-[12px] text-[var(--text-secondary)] leading-relaxed">
+                          {t('goal_link_contribution_hint') || 'Si eliges una meta, el monto se guarda como aporte y no como ingreso adicional.'}
+                        </p>
+                      </>
+                    )}
+                  </>
+                )}
+
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="w-full py-3 rounded-[14px] text-[14px] font-semibold mt-1 transition-all duration-200 hover:opacity-95 disabled:opacity-50"
-                  style={{ background: `linear-gradient(135deg, ${currentConfig.color}, color-mix(in_srgb, ${currentConfig.color} 70%, var(--accent)))`, color: currentConfig.textColor }}
+                  className="w-full py-3 rounded-[14px] text-[14px] font-semibold mt-1 border transition-all duration-200 hover:opacity-95 disabled:opacity-50"
+                  style={{
+                    background: currentConfig.color,
+                    color: currentConfig.textColor,
+                    borderColor: 'color-mix(in srgb, var(--border) 45%, transparent)',
+                    boxShadow: '0 8px 16px -12px rgba(0,0,0,0.45)',
+                  }}
                 >
                   {submitting ? `${t('saving')}...` : `${t('save')} →`}
                 </button>

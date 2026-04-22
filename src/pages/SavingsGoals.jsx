@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import { useSettings } from '../context/SettingsContext'
 import { useOfflineQueue } from '../context/OfflineQueueContext'
+import { readRecentTransactionsCache, writeRecentTransactionsCache, trimRecentTransactions } from '../lib/offlineCache'
 import { useTranslation } from 'react-i18next'
 import Card from '../components/ui/Card'
 import Button from '../components/ui/Button'
@@ -13,12 +14,21 @@ import Alert from '../components/ui/Alert'
 import LoadingSpinner from '../components/ui/LoadingSpinner'
 import { useConfirm } from '../components/ui/ConfirmModal'
 
+const GOAL_CONTRIBUTION_MARKER = '[GOAL_CONTRIBUTION]'
+
+function buildGoalContributionDescription(goalName = '', note = '') {
+  const cleanGoalName = String(goalName || '').trim()
+  const cleanNote = String(note || '').trim()
+  return `${GOAL_CONTRIBUTION_MARKER} ${cleanGoalName}${cleanNote ? ` | ${cleanNote}` : ''}`
+}
+
 export default function SavingsGoals() {
   const { user } = useAuth()
   const { formatCurrency, currency, convertToUSD, convertFromUSD } = useSettings()
   const { t } = useTranslation()
   const { mutate, isOnline, getOfflineTableData } = useOfflineQueue()
   const [goals, setGoals] = useState([])
+  const [accounts, setAccounts] = useState([])
   const [loading, setLoading] = useState(true)
   const [completedHistory, setCompletedHistory] = useState([])
   const [showAddGoal, setShowAddGoal] = useState(false)
@@ -26,6 +36,8 @@ export default function SavingsGoals() {
   const [showEditGoal, setShowEditGoal] = useState(null)
   const [form, setForm] = useState({ name: '', target_amount: '', description: '' })
   const [contribution, setContribution] = useState('')
+  const [contributionSourceAccountId, setContributionSourceAccountId] = useState('')
+  const [contributionTargetAccountId, setContributionTargetAccountId] = useState('')
   const [editAmount, setEditAmount] = useState('')
   const [errors, setErrors] = useState({})
   const [submitting, setSubmitting] = useState(false)
@@ -33,7 +45,37 @@ export default function SavingsGoals() {
   const { confirmModal, requestConfirm } = useConfirm()
 
   const CACHE_KEY = `goals_${user?.id}`
+  const ACCOUNTS_CACHE_KEY = `accounts_${user?.id}`
   const HISTORY_KEY = `goals_completed_history_${user?.id}`
+  const DASH_CACHE_KEY = `dash_${user?.id}`
+
+  const syncContributionTransactionsToCache = (records = []) => {
+    if (!user?.id || !Array.isArray(records) || records.length === 0) return
+
+    const normalized = records.map((item) => ({
+      ...item,
+      created_at: item.created_at || new Date().toISOString(),
+    }))
+
+    const recent = readRecentTransactionsCache(user.id)
+    const recentMerged = trimRecentTransactions([...normalized, ...recent])
+    writeRecentTransactionsCache(user.id, recentMerged)
+
+    const dashRaw = localStorage.getItem(DASH_CACHE_KEY)
+    if (!dashRaw) return
+
+    try {
+      const dashParsed = JSON.parse(dashRaw)
+      const dashTx = Array.isArray(dashParsed.transactions) ? dashParsed.transactions : []
+      const mergedDashTx = trimRecentTransactions([...normalized, ...dashTx], 200)
+      localStorage.setItem(DASH_CACHE_KEY, JSON.stringify({
+        ...dashParsed,
+        transactions: mergedDashTx,
+      }))
+    } catch {
+      // ignore invalid dashboard cache
+    }
+  }
 
   const persistCompletedHistory = (updater) => {
     setCompletedHistory((prev) => {
@@ -69,6 +111,7 @@ export default function SavingsGoals() {
 
   async function fetchGoals() {
     const cached = localStorage.getItem(CACHE_KEY)
+    const cachedAccounts = localStorage.getItem(ACCOUNTS_CACHE_KEY)
     const cachedHistory = localStorage.getItem(HISTORY_KEY)
 
     if (cachedHistory) {
@@ -86,6 +129,10 @@ export default function SavingsGoals() {
       } catch (_e) { /* ignore invalid cache */ }
     } else setLoading(true)
 
+    if (cachedAccounts) {
+      try { setAccounts(JSON.parse(cachedAccounts)) } catch (_e) { /* ignore invalid cache */ }
+    }
+
     if (!cached && user?.id) {
       const offlineGoals = getOfflineTableData('savings_goals', user.id)
       if (offlineGoals.length > 0) {
@@ -96,13 +143,21 @@ export default function SavingsGoals() {
 
     if (!isOnline) { setLoading(false); return }
 
-    const { data } = await supabase.from('savings_goals').select('*').eq('user_id', user.id).order('created_at', { ascending: false })
-    if (data) {
-      setGoals(data)
-      localStorage.setItem(CACHE_KEY, JSON.stringify(data))
-      data
+    const [goalsRes, accountsRes] = await Promise.all([
+      supabase.from('savings_goals').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
+      supabase.from('accounts').select('*').eq('user_id', user.id).eq('is_active', true).order('created_at', { ascending: true }),
+    ])
+
+    if (goalsRes.data) {
+      setGoals(goalsRes.data)
+      localStorage.setItem(CACHE_KEY, JSON.stringify(goalsRes.data))
+      goalsRes.data
         .filter(g => Number(g.target_amount) > 0 && Number(g.current_amount) >= Number(g.target_amount))
         .forEach(g => registerGoalCompleted(g, g.updated_at || g.created_at || new Date().toISOString()))
+    }
+    if (accountsRes.data) {
+      setAccounts(accountsRes.data)
+      localStorage.setItem(ACCOUNTS_CACHE_KEY, JSON.stringify(accountsRes.data))
     }
     setLoading(false)
   }
@@ -152,11 +207,67 @@ export default function SavingsGoals() {
   const handleContribute = async (e) => {
     e.preventDefault()
     if (!contribution || Number(contribution) <= 0) return
+    if (!contributionSourceAccountId) {
+      setAlert({ type: 'error', message: t('account_required_for_transaction') || 'Selecciona una cuenta para continuar.' })
+      return
+    }
+    if (!contributionTargetAccountId) {
+      setAlert({ type: 'error', message: t('select_goal_target_account') || 'Selecciona la cuenta donde guardaras el ahorro.' })
+      return
+    }
+    if (contributionSourceAccountId === contributionTargetAccountId) {
+      setAlert({ type: 'error', message: t('goal_accounts_must_differ') || 'La cuenta origen y la cuenta de ahorro deben ser distintas.' })
+      return
+    }
+
     const goal = goals.find(g => g.id === showContribute)
     if (!goal) return
+
+    const sourceAccount = accounts.find((account) => account.id === contributionSourceAccountId)
+    const targetAccount = accounts.find((account) => account.id === contributionTargetAccountId)
+    if (!sourceAccount || !targetAccount) {
+      setAlert({ type: 'error', message: t('account_required_for_transaction') || 'Selecciona cuentas validas para el aporte.' })
+      return
+    }
+
     setSubmitting(true)
     const wasCompleted = Number(goal.target_amount) > 0 && Number(goal.current_amount) >= Number(goal.target_amount)
-    const newAmount = Number(goal.current_amount) + convertToUSD(Number(contribution))
+    const contributionValue = Number(contribution)
+    const newAmount = Number(goal.current_amount) + convertToUSD(contributionValue)
+    const detail = buildGoalContributionDescription(goal.name, sourceAccount.name)
+
+    const sourcePayload = {
+      user_id: user.id,
+      type: 'expense',
+      amount: contributionValue,
+      account_id: sourceAccount.id,
+      currency_code: sourceAccount.currency_code || 'DOP',
+      category: t('cat_savings') || 'Ahorro',
+      description: detail,
+      date: new Date().toISOString().split('T')[0],
+    }
+    const targetPayload = {
+      user_id: user.id,
+      type: 'income',
+      amount: contributionValue,
+      account_id: targetAccount.id,
+      currency_code: targetAccount.currency_code || 'DOP',
+      category: t('cat_savings') || 'Ahorro',
+      description: detail,
+      date: new Date().toISOString().split('T')[0],
+    }
+
+    const sourceTxResult = await mutate('transactions', 'insert', sourcePayload)
+    const targetTxResult = await mutate('transactions', 'insert', targetPayload)
+
+    const sourceRecord = sourceTxResult.offline
+      ? { ...sourcePayload, id: sourceTxResult.localId, _local: true, created_at: new Date().toISOString() }
+      : (sourceTxResult.data || { ...sourcePayload, created_at: new Date().toISOString() })
+    const targetRecord = targetTxResult.offline
+      ? { ...targetPayload, id: targetTxResult.localId, _local: true, created_at: new Date().toISOString() }
+      : (targetTxResult.data || { ...targetPayload, created_at: new Date().toISOString() })
+
+    syncContributionTransactionsToCache([sourceRecord, targetRecord])
     
     // Optimistic update
     const updated = goals.map(g => g.id === goal.id ? { ...g, current_amount: newAmount } : g)
@@ -173,11 +284,14 @@ export default function SavingsGoals() {
       registerGoalCompleted({ ...goal, current_amount: newAmount })
       setAlert({ type: 'success', message: t('goal_completed_saved') || 'Meta cumplida guardada en historial' })
     } else {
-      setAlert({ type: 'success', message: 'Contribution added!' })
+      const anyOffline = sourceTxResult.offline || targetTxResult.offline
+      setAlert({ type: anyOffline ? 'warning' : 'success', message: anyOffline ? (t('saved_offline') || 'Guardado localmente. Se sincronizara al reconectarse.') : (t('goal_contribution_saved') || 'Aporte a la meta guardado') })
     }
 
     setShowContribute(null)
     setContribution('')
+    setContributionSourceAccountId('')
+    setContributionTargetAccountId('')
     setSubmitting(false)
   }
 
@@ -340,7 +454,17 @@ export default function SavingsGoals() {
                   </div>
                 </div>
                 {pct < 100 && (
-                  <Button variant="secondary" size="sm" className="w-full" onClick={() => { setShowContribute(goal.id); setContribution('') }}>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    className="w-full"
+                    onClick={() => {
+                      setShowContribute(goal.id)
+                      setContribution('')
+                      setContributionSourceAccountId(accounts.find((account) => account.type === 'debit')?.id || accounts[0]?.id || '')
+                      setContributionTargetAccountId('')
+                    }}
+                  >
                     <PlusCircle size={14} className="mr-1" /> {t('add_contribution')}
                   </Button>
                 )}
@@ -371,6 +495,26 @@ export default function SavingsGoals() {
       >
         <form onSubmit={handleContribute} className="space-y-4">
           <Input label={t('amount')} type="number" step="0.01" min="0.01" placeholder="0.00" value={contribution} onChange={e => setContribution(e.target.value)} autoFocus />
+          <div>
+            <label className="text-sm text-[var(--text-secondary)] mb-1 block uppercase tracking-[1px]">{t('account') || 'Cuenta origen'}</label>
+            <select className="action-input w-full px-3 py-2.5 text-sm outline-none" value={contributionSourceAccountId} onChange={e => setContributionSourceAccountId(e.target.value)}>
+              <option value="">{t('select_account') || 'Seleccionar cuenta'}</option>
+              {accounts.map((account) => (
+                <option key={account.id} value={account.id}>{account.name}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="text-sm text-[var(--text-secondary)] mb-1 block uppercase tracking-[1px]">{t('goal_target_account') || 'Cuenta destino de ahorro'}</label>
+            <select className="action-input w-full px-3 py-2.5 text-sm outline-none" value={contributionTargetAccountId} onChange={e => setContributionTargetAccountId(e.target.value)}>
+              <option value="">{t('select_account') || 'Seleccionar cuenta'}</option>
+              {accounts
+                .filter((account) => account.id !== contributionSourceAccountId)
+                .map((account) => (
+                  <option key={account.id} value={account.id}>{account.name}</option>
+                ))}
+            </select>
+          </div>
           <p className="action-helper">{t('goal_contribution_hint') || 'Este aporte incrementa el progreso de la meta seleccionada.'}</p>
           <div className="flex gap-3 pt-2">
             <Button type="button" variant="secondary" className="flex-1" onClick={() => setShowContribute(null)}>{t('cancel')}</Button>

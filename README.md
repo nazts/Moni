@@ -21,6 +21,34 @@ Moni is a powerful task management application designed to streamline your daily
 - **CSS Framework:** Tailwind CSS <img src="https://cdn.simpleicons.org/tailwindcss/06B6D4" alt="Tailwind CSS" width="16" />
 - **Mobile:** Capacitor <img src="https://cdn.simpleicons.org/capacitor/119EFF" alt="Capacitor" width="16" />
 
+## FCM (Android + Web)
+Moni soporta registro de token para Firebase Cloud Messaging en Android nativo y web.
+
+### 1) Variables de entorno (web)
+Completa las variables Firebase en `.env` (ver `.env.example`):
+- `VITE_FIREBASE_API_KEY`
+- `VITE_FIREBASE_AUTH_DOMAIN`
+- `VITE_FIREBASE_PROJECT_ID`
+- `VITE_FIREBASE_STORAGE_BUCKET`
+- `VITE_FIREBASE_MESSAGING_SENDER_ID`
+- `VITE_FIREBASE_APP_ID`
+- `VITE_FIREBASE_VAPID_KEY`
+
+### 2) Android (FCM)
+- En Firebase, agrega app Android con el `applicationId` de Capacitor.
+- Descarga `google-services.json` y colocalo en `android/app/google-services.json`.
+- Sincroniza Android: `npm run build:android`.
+
+### 3) Web Push
+- Genera tu Web Push certificate key pair (VAPID) en Firebase Cloud Messaging.
+- Usa la clave publica en `VITE_FIREBASE_VAPID_KEY`.
+- El service worker de mensajeria es `public/firebase-messaging-sw.js`.
+
+### 4) Tokens para enviar notificaciones
+- Al iniciar sesion con onboarding completo, la app intenta registrar token automaticamente.
+- Los tokens se guardan en `profiles.financial_profile.app_preferences.push_tokens`.
+- Desde backend/edge function puedes leer esos tokens y enviar por FCM Admin SDK.
+
 ## Version History
 - **v0.1:** Initial release of the Telegram bot. Provided basic task reminders.  
   *Problems:* Limited functionalities and no user interface.  
