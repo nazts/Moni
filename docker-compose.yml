@@ -1,0 +1,37 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: moni
+      POSTGRES_USER: moni
+      POSTGRES_PASSWORD: moni
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+
+  kotlin-api:
+    build:
+      context: /home/runner/work/Moni/Moni/backend/kotlin
+    environment:
+      DATABASE_URL: jdbc:postgresql://postgres:5432/moni
+      DATABASE_USER: moni
+      DATABASE_PASSWORD: moni
+      JWT_ISSUER: moni-api
+      JWT_AUDIENCE: moni-mobile
+      JWT_SECRET: local-dev-secret
+    depends_on:
+      - postgres
+    ports:
+      - "8080:8080"
+
+  python-worker:
+    build:
+      context: /home/runner/work/Moni/Moni/backend/python
+    environment:
+      WORKER_API_KEY: local-worker-key
+    ports:
+      - "8090:8090"
+
+volumes:
+  pg_data:

@@ -1,4 +1,4 @@
-name: Build Android APK
+name: Android + Backend CI
 
 on:
   push:
@@ -8,19 +8,13 @@ on:
   workflow_dispatch:
 
 jobs:
-  build:
-    name: Build APK
+  validate:
+    name: Validate stack
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v5
-        with:
-          node-version: '22'
-          cache: 'npm'
 
       - name: Setup Java
         uses: actions/setup-java@v5
@@ -28,34 +22,23 @@ jobs:
           distribution: 'zulu'
           java-version: '21'
 
+      - name: Setup Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
 
-      - name: Restore stable debug keystore
-        env:
-          ANDROID_DEBUG_KEYSTORE_BASE64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}
+      - name: Build Kotlin API
+        working-directory: ./backend/kotlin
+        run: gradle test
+
+      - name: Validate Python worker
+        working-directory: ./backend/python
         run: |
-          if [ -n "$ANDROID_DEBUG_KEYSTORE_BASE64" ]; then
-            mkdir -p ~/.android
-            echo "$ANDROID_DEBUG_KEYSTORE_BASE64" | base64 -d > ~/.android/debug.keystore
-            echo "Stable debug keystore restored"
-          else
-            echo "ANDROID_DEBUG_KEYSTORE_BASE64 is not set; using runner default debug keystore"
-          fi
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build web app
-        run: npm run build
-
-      - name: Generate Capacitor Assets
-        run: npx @capacitor/assets generate --android
-
-      - name: Sync Capacitor
-        run: |
-          npx cap add android || true
-          npx cap sync android
+          pip install -r requirements.txt
+          python -m py_compile app/main.py
 
       - name: Build Android APK
         working-directory: ./android
