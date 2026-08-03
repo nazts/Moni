@@ -4,9 +4,13 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
 import io.ktor.server.application.call
+import io.ktor.server.application.install
+import io.ktor.server.engine.embeddedServer
+import io.ktor.server.netty.Netty
 import io.ktor.server.plugins.callloging.CallLogging
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.plugins.statuspages.StatusPages
+import io.ktor.server.plugins.statuspages.exception
 import io.ktor.server.request.header
 import io.ktor.server.response.respond
 import io.ktor.server.routing.get
@@ -27,6 +31,10 @@ data class HealthResponse(val status: String = "ok", val service: String = "moni
 
 @Serializable
 data class MigrationPlaceholder(val endpoint: String, val status: String = "pending", val details: String)
+
+fun main() {
+    embeddedServer(Netty, port = 8080, host = "0.0.0.0", module = Application::module).start(wait = true)
+}
 
 fun Application.module() {
     install(CallLogging)
@@ -49,7 +57,7 @@ fun Application.module() {
 
         route("/v1") {
             get("/auth/session") {
-                if (!hasBearerToken()) {
+                if (!call.hasBearerToken()) {
                     call.respondUnauthorized()
                     return@get
                 }
@@ -57,7 +65,7 @@ fun Application.module() {
             }
 
             get("/profiles/me") {
-                if (!hasBearerToken()) {
+                if (!call.hasBearerToken()) {
                     call.respondUnauthorized()
                     return@get
                 }
@@ -65,7 +73,7 @@ fun Application.module() {
             }
 
             patch("/profiles/me") {
-                if (!hasBearerToken()) {
+                if (!call.hasBearerToken()) {
                     call.respondUnauthorized()
                     return@patch
                 }
@@ -73,7 +81,7 @@ fun Application.module() {
             }
 
             get("/transactions") {
-                if (!hasBearerToken()) {
+                if (!call.hasBearerToken()) {
                     call.respondUnauthorized()
                     return@get
                 }
@@ -81,7 +89,7 @@ fun Application.module() {
             }
 
             get("/accounts") {
-                if (!hasBearerToken()) {
+                if (!call.hasBearerToken()) {
                     call.respondUnauthorized()
                     return@get
                 }
@@ -89,7 +97,7 @@ fun Application.module() {
             }
 
             get("/debts") {
-                if (!hasBearerToken()) {
+                if (!call.hasBearerToken()) {
                     call.respondUnauthorized()
                     return@get
                 }
@@ -97,7 +105,7 @@ fun Application.module() {
             }
 
             get("/savings-goals") {
-                if (!hasBearerToken()) {
+                if (!call.hasBearerToken()) {
                     call.respondUnauthorized()
                     return@get
                 }
@@ -105,7 +113,7 @@ fun Application.module() {
             }
 
             get("/payment-reminders") {
-                if (!hasBearerToken()) {
+                if (!call.hasBearerToken()) {
                     call.respondUnauthorized()
                     return@get
                 }
@@ -113,7 +121,7 @@ fun Application.module() {
             }
 
             post("/admin/toggle-ban") {
-                if (!hasBearerToken()) {
+                if (!call.hasBearerToken()) {
                     call.respondUnauthorized()
                     return@post
                 }
@@ -121,7 +129,7 @@ fun Application.module() {
             }
 
             post("/admin/feature-locks") {
-                if (!hasBearerToken()) {
+                if (!call.hasBearerToken()) {
                     call.respondUnauthorized()
                     return@post
                 }
