@@ -21,6 +21,28 @@ Moni is a powerful task management application designed to streamline your daily
 - **CSS Framework:** Tailwind CSS <img src="https://cdn.simpleicons.org/tailwindcss/06B6D4" alt="Tailwind CSS" width="16" />
 - **Mobile:** Capacitor <img src="https://cdn.simpleicons.org/capacitor/119EFF" alt="Capacitor" width="16" />
 
+## Backend Migration (Kotlin + Python)
+Se agrego una base de migracion para backend propio en paralelo a Supabase:
+
+- `backend/kotlin`: API principal (Ktor) para flujos sincronos y endpoints de negocio.
+- `backend/python`: Worker API (FastAPI) para tareas asincronas (notificaciones, analytics, replay de colas).
+- `docs/backend-migration-plan.md`: inventario de contrato actual (auth/tablas/RPC) y endpoints objetivo.
+
+### Ejecutar API Kotlin (scaffold)
+```bash
+cd backend/kotlin
+./gradlew run
+```
+
+### Ejecutar Worker Python (scaffold)
+```bash
+cd backend/python
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn app.main:app --reload --port 8090
+```
+
 ## FCM (Android + Web)
 Moni soporta registro de token para Firebase Cloud Messaging en Android nativo y web.
 
